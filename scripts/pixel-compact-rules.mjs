@@ -1,7 +1,23 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 const SHELL_OPERATOR_PATTERN = /(?:^|[\s;&|()<>])(?:&&|\|\||[;|()<>])(?:$|\s)/
 const SHELL_TOOL_NAME_PATTERN = /^(?:bash|shell|terminal|exec_command|functions\.exec_command)$/i
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
+const COMPACT_GIT_DIFF_OPTIONS = new Set([
+  '--check',
+  '--name-only',
+  '--name-status',
+  '--numstat',
+  '--quiet',
+  '--shortstat',
+  '--stat',
+  '--summary'
+])
+const GIT_DIFF_PATCH_OPTIONS = new Set(['-p', '--patch'])
 
 export function shellQuote(value) {
   return `'${String(value).replaceAll("'", "'\\''")}'`
@@ -90,6 +106,45 @@ function hasShellOperators(command) {
   return SHELL_OPERATOR_PATTERN.test(String(command ?? ''))
 }
 
+function isGitDiffPatchOption(token) {
+  return (
+    GIT_DIFF_PATCH_OPTIONS.has(token) ||
+    token.startsWith('-U') ||
+    token.startsWith('--unified') ||
+    token.startsWith('--word-diff')
+  )
+}
+
+function isCompactGitDiff(tokens) {
+  const args = tokens.slice(2)
+  if (args.some(isGitDiffPatchOption)) return false
+
+  return args.some((arg) => COMPACT_GIT_DIFF_OPTIONS.has(arg) || arg.startsWith('--stat='))
+}
+
+function hasBoundedLogCount(args) {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]
+    if (/^-\d+$/.test(arg)) return true
+    if (/^-n\d+$/.test(arg)) return true
+    if (arg === '-n' || arg === '--max-count') {
+      return /^\d+$/.test(args[index + 1] ?? '')
+    }
+    if (/^--max-count=\d+$/.test(arg)) return true
+  }
+
+  return false
+}
+
+function isCompactGitLog(tokens) {
+  const args = tokens.slice(2)
+  const hasCompactFormat = args.some(
+    (arg) => arg === '--oneline' || arg === '--format=oneline' || arg === '--pretty=oneline'
+  )
+
+  return hasCompactFormat && hasBoundedLogCount(args)
+}
+
 function classifyTokens(tokens) {
   const [program, firstArg, secondArg] = tokens
 
@@ -142,7 +197,15 @@ function classifyTokens(tokens) {
   }
 
   if (program === 'git') {
-    if (firstArg === 'diff' || firstArg === 'log') {
+    if (firstArg === 'diff') {
+      if (isCompactGitDiff(tokens)) return null
+
+      return { category: 'git', reason: 'git diff can dump a lot of text' }
+    }
+
+    if (firstArg === 'log') {
+      if (isCompactGitLog(tokens)) return null
+
       return { category: 'git', reason: `git ${firstArg} can dump a lot of text` }
     }
 
@@ -190,9 +253,28 @@ export function classifyNoisyCommand(command) {
   }
 }
 
-export function buildCompactRerunCommand(command) {
+function resolvePixelCommand(options = {}) {
+  if (typeof options.pixelCommand === 'string' && options.pixelCommand.trim()) {
+    return options.pixelCommand.trim()
+  }
+
+  const candidates = [
+    process.env.PIXEL_COMPANION_CLI_REPO
+      ? path.join(process.env.PIXEL_COMPANION_CLI_REPO, 'scripts', 'pixel.mjs')
+      : null,
+    process.env.PIXEL_COMPANION_HOOK_SCRIPT
+      ? path.join(path.dirname(process.env.PIXEL_COMPANION_HOOK_SCRIPT), 'pixel.mjs')
+      : null,
+    path.join(SCRIPT_DIR, 'pixel.mjs')
+  ].filter(Boolean)
+  const scriptPath = candidates.find((candidate) => existsSync(candidate))
+
+  return scriptPath ? `node ${shellQuote(scriptPath)}` : 'pixel'
+}
+
+export function buildCompactRerunCommand(command, options = {}) {
   const tokens = splitShellCommand(command)
-  return `pixel run --compact -- ${tokens.map(shellQuote).join(' ')}`
+  return `${resolvePixelCommand(options)} run --compact -- ${tokens.map(shellQuote).join(' ')}`
 }
 
 function parseJsonObject(value) {

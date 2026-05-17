@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildCompactRerunCommand,
   buildNoisyCommandHookResponse,
   classifyNoisyCommand,
   extractShellCommandFromHookInput,
@@ -39,11 +40,33 @@ describe('pixel compact command rules', () => {
 
   it('ignores safe commands and already wrapped compact commands', () => {
     expect(classifyNoisyCommand('git status --short').matched).toBe(false)
+    expect(classifyNoisyCommand('git diff --name-status main...pr-5-linux-audio').matched).toBe(
+      false
+    )
+    expect(classifyNoisyCommand('git diff --name-only main...feature').matched).toBe(false)
+    expect(classifyNoisyCommand('git diff --stat').matched).toBe(false)
+    expect(classifyNoisyCommand('git diff --shortstat').matched).toBe(false)
+    expect(classifyNoisyCommand('git diff --check').matched).toBe(false)
+    expect(classifyNoisyCommand('git log --oneline -5').matched).toBe(false)
     expect(classifyNoisyCommand('ls src/main').matched).toBe(false)
     expect(classifyNoisyCommand('npm install').matched).toBe(false)
     expect(classifyNoisyCommand('npm test | cat').matched).toBe(false)
     expect(classifyNoisyCommand('pixel run --compact -- npm test').matched).toBe(false)
     expect(isPixelCompactCommand('node /tmp/pixel.mjs run --compact -- npm test')).toBe(true)
+  })
+
+  it('keeps patch-producing git commands blocked', () => {
+    expect(classifyNoisyCommand('git diff').category).toBe('git')
+    expect(classifyNoisyCommand('git diff --cached').category).toBe('git')
+    expect(classifyNoisyCommand('git diff --name-status --patch').category).toBe('git')
+    expect(classifyNoisyCommand('git log --oneline').category).toBe('git')
+  })
+
+  it('builds rerun commands using the local Pixel CLI when available', () => {
+    const command = buildCompactRerunCommand('npm test')
+
+    expect(command).toContain('scripts/pixel.mjs')
+    expect(command).toContain("run --compact -- 'npm' 'test'")
   })
 
   it('extracts Bash commands from Claude and Codex-style hook input', () => {
@@ -93,7 +116,8 @@ describe('pixel compact command rules', () => {
     expect(response).not.toHaveProperty('continue')
     expect(response).not.toHaveProperty('decision')
     expect(response.hookSpecificOutput.permissionDecision).toBe('deny')
-    expect(response.hookSpecificOutput.permissionDecisionReason).toContain('pixel run --compact --')
+    expect(response.hookSpecificOutput.permissionDecisionReason).toContain('run --compact --')
+    expect(response.hookSpecificOutput.permissionDecisionReason).toContain('scripts/pixel.mjs')
   })
 
   it('returns an empty allow response for safe or unrelated hook input', () => {
