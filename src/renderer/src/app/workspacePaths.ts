@@ -16,6 +16,16 @@ export function workspaceDefaultFolderValidationMessage(normalizedPath: string):
   return null
 }
 
+export function resolveWorkspaceFolderFallback(
+  ...candidates: Array<string | undefined>
+): string {
+  for (const raw of candidates) {
+    const normalized = normalizeWorkspaceFolderPath(raw ?? '')
+    if (normalized) return normalized
+  }
+  return ''
+}
+
 /** First candidate that is a non-empty absolute path; used as native folder dialog `defaultPath`. */
 export function resolvePickFolderDefaultPath(...candidates: string[]): string | undefined {
   for (const raw of candidates) {

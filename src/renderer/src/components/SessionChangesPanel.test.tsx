@@ -94,6 +94,7 @@ describe('SessionChangesPanel', () => {
             { id: 'missing', label: 'Missing repo', path: '/repo/missing' }
           ],
           color: '#4ea1ff',
+          defaultFolder: '/Users/tomasmuniz/workspace',
           description: '',
           id: 'project-1',
           name: 'Pixel'
@@ -150,6 +151,33 @@ describe('SessionChangesPanel', () => {
     await waitFor(() => {
       expect(listChangedFiles).toHaveBeenCalledWith({
         cwd: '/Users/tomasmuniz/dev'
+      })
+    })
+  })
+
+  it('uses the project default folder when no project roots are configured', async () => {
+    const { listChangedFiles } = installApiMock()
+
+    render(
+      <SessionChangesPanel
+        activeProject={{
+          changeRoots: [],
+          color: '#4ea1ff',
+          defaultFolder: '/Users/tomasmuniz/workspace',
+          description: '',
+          id: 'project-1',
+          name: 'Pixel'
+        }}
+        codeEditorSettings={{ preferredEditor: 'auto' }}
+        session={session}
+        onClose={vi.fn()}
+        onOpenMarkdownFile={vi.fn()}
+      />
+    )
+
+    await waitFor(() => {
+      expect(listChangedFiles).toHaveBeenCalledWith({
+        cwd: '/Users/tomasmuniz/workspace'
       })
     })
   })

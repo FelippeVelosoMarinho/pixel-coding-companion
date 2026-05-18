@@ -5,6 +5,7 @@ import type {
   TerminalConfig
 } from '../../../shared/workspace'
 import { getTerminalAccentColor } from './terminalAccentColors'
+import { resolveWorkspaceFolderFallback } from './workspacePaths'
 
 type CreateRunningSessionOptions = {
   fallbackProjectColor: string
@@ -52,6 +53,7 @@ export function createRunningSession(
 ): RunningSession {
   const startWithPixel = useStartWithPixel && config.kind === 'ai' && config.commands.length > 0
   const projectColor = project?.color ?? fallbackProjectColor
+  const cwd = resolveWorkspaceFolderFallback(config.cwd, project?.defaultFolder)
 
   return {
     id,
@@ -66,10 +68,10 @@ export function createRunningSession(
       terminalColor ??
       getTerminalAccentColor(config, project, projectTerminalConfigs ?? [config], projectColor),
     kind: config.kind,
-    cwd: config.cwd,
+    cwd,
     commands: config.commands,
     status: 'starting',
-    metadata: config.cwd || 'home folder',
+    metadata: cwd || 'home folder',
     startedAt: now,
     lastActivityAt: now
   }

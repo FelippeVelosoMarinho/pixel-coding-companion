@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   normalizeWorkspaceFolderPath,
   resolvePickFolderDefaultPath,
+  resolveWorkspaceFolderFallback,
   workspaceDefaultFolderValidationMessage
 } from './workspacePaths'
 
@@ -30,5 +31,15 @@ describe('workspacePaths', () => {
     expect(resolvePickFolderDefaultPath('', 'relative', '/good/sub')).toBe('/good/sub')
     expect(resolvePickFolderDefaultPath('/first', '/second')).toBe('/first')
     expect(resolvePickFolderDefaultPath('', 'bad')).toBeUndefined()
+  })
+
+  it('resolves workspace folder fallback from the first normalized non-empty candidate', () => {
+    expect(resolveWorkspaceFolderFallback('', undefined, '  /home/foo/  ', '/second')).toBe(
+      '/home/foo'
+    )
+    expect(resolveWorkspaceFolderFallback(undefined, 'C:\\Users\\me\\project\\')).toBe(
+      'C:/Users/me/project'
+    )
+    expect(resolveWorkspaceFolderFallback('', undefined, '   ')).toBe('')
   })
 })

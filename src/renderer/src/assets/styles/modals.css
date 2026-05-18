@@ -403,15 +403,20 @@
 
 .modal-color-control {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: stretch;
   gap: 8px;
   width: 100%;
 }
 
+.modal-color-control input {
+  height: 40px;
+}
+
 .modal-color-control input[type='color'] {
   min-width: 42px;
-  min-height: 34px;
-  padding: 3px;
+  min-height: 40px;
+  padding: 0;
 }
 
 .modal-input-trailing-button {

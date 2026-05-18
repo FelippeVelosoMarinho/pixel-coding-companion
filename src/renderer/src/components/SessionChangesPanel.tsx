@@ -9,6 +9,7 @@ import type {
   RunningSession,
   WorkspaceCodeEditorSettings
 } from '../../../shared/workspace'
+import { resolveWorkspaceFolderFallback } from '../app/workspacePaths'
 
 type SessionChangesPanelProps = {
   activeProject: Project | null
@@ -85,11 +86,15 @@ export function SessionChangesPanel({
   const changeRoots: NonNullable<Project['changeRoots']> =
     activeProject?.changeRoots ?? EMPTY_CHANGE_ROOTS
   const hasProjectChangeRoots = changeRoots.length > 0
+  const fallbackChangesCwd = resolveWorkspaceFolderFallback(
+    activeProject?.defaultFolder,
+    session.cwd
+  )
 
   const fetchChanges = useCallback(
     (): Promise<WorkspaceChangesResult> =>
       window.api.system.listChangedFiles({
-        cwd: session.cwd,
+        cwd: hasProjectChangeRoots ? session.cwd : fallbackChangesCwd,
         ...(hasProjectChangeRoots
           ? {
               roots: changeRoots.map((root) => ({
@@ -100,7 +105,7 @@ export function SessionChangesPanel({
             }
           : {})
       }),
-    [changeRoots, hasProjectChangeRoots, session.cwd]
+    [changeRoots, fallbackChangesCwd, hasProjectChangeRoots, session.cwd]
   )
 
   const refreshChanges = useCallback(async (): Promise<void> => {

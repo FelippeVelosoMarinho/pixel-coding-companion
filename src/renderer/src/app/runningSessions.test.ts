@@ -4,6 +4,7 @@ import { createRunningSession, findReusableSessionForConfig } from './runningSes
 
 const project: Project = {
   color: '#4ea1ff',
+  defaultFolder: '/workspace/default',
   description: 'Main workspace',
   id: 'project-1',
   name: 'Pixel'
@@ -46,6 +47,43 @@ describe('running sessions', () => {
       status: 'starting',
       terminalColor: '#4ea1ff'
     })
+  })
+
+  it('uses terminal cwd before project default folder', () => {
+    const runningSession = createRunningSession(config, project, {
+      fallbackProjectColor: '#ffffff',
+      id: 'session-1',
+      now: '2026-05-02T15:00:00.000Z'
+    })
+
+    expect(runningSession.cwd).toBe('/repo')
+    expect(runningSession.metadata).toBe('/repo')
+  })
+
+  it('falls back to project default folder when terminal cwd is empty', () => {
+    const runningSession = createRunningSession({ ...config, cwd: '' }, project, {
+      fallbackProjectColor: '#ffffff',
+      id: 'session-1',
+      now: '2026-05-02T15:00:00.000Z'
+    })
+
+    expect(runningSession.cwd).toBe('/workspace/default')
+    expect(runningSession.metadata).toBe('/workspace/default')
+  })
+
+  it('keeps home folder metadata when no terminal cwd or project default folder exists', () => {
+    const runningSession = createRunningSession(
+      { ...config, cwd: '' },
+      { ...project, defaultFolder: undefined },
+      {
+        fallbackProjectColor: '#ffffff',
+        id: 'session-1',
+        now: '2026-05-02T15:00:00.000Z'
+      }
+    )
+
+    expect(runningSession.cwd).toBe('')
+    expect(runningSession.metadata).toBe('home folder')
   })
 
   it('only enables Pixel auto-start for AI configs with commands', () => {
