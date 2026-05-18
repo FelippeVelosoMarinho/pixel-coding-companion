@@ -23,6 +23,7 @@ const DEFAULT_DICTATION_SETTINGS: DictationSettings = {
   keepLastAudioSample: false,
   keepTranscriptHistory: true,
   overlayEnabled: false,
+  recordingMode: 'hold',
   shortcutId: 'control-option-hold'
 }
 const DEFAULT_MIN_RECORDING_MS = 900
@@ -266,6 +267,7 @@ export class DictationController {
       keepLastAudioSample: settings.keepLastAudioSample,
       keepTranscriptHistory: settings.keepTranscriptHistory,
       overlayEnabled: settings.overlayEnabled,
+      recordingMode: settings.recordingMode,
       shortcutId: settings.shortcutId
     }
     if (!this.settings.enabled && this.state !== 'idle') {

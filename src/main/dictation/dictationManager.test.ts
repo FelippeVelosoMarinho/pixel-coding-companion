@@ -25,6 +25,7 @@ type TestManagerAccess = {
       keepLastAudioSample: boolean
       keepTranscriptHistory: boolean
       overlayEnabled: boolean
+      recordingMode: 'hold' | 'toggle'
       shortcutId: 'control-option-hold' | 'control-shift-hold' | 'option-shift-hold'
     }) => void
   }
@@ -139,8 +140,10 @@ function createWindow(): TestWindow {
 }
 
 function createManager({
+  platform = 'linux',
   registerReturns = true
 }: {
+  platform?: NodeJS.Platform
   registerReturns?: boolean
 } = {}): TestManagerFactoryResult {
   const browserWindow = createWindow()
@@ -162,7 +165,7 @@ function createManager({
     },
     getMainWindow: () => browserWindow.window as never,
     modelInstaller: createModelInstaller(),
-    platform: 'linux'
+    platform
   })
 
   manager.attachWindow(browserWindow.window as never)
@@ -173,6 +176,7 @@ function createManager({
     keepLastAudioSample: false,
     keepTranscriptHistory: true,
     overlayEnabled: false,
+    recordingMode: 'hold',
     shortcutId: 'control-option-hold'
   })
   privateManager.syncGlobalShortcut()
@@ -231,6 +235,7 @@ describe('DictationManager Linux shortcuts', () => {
       keepLastAudioSample: false,
       keepTranscriptHistory: true,
       overlayEnabled: false,
+      recordingMode: 'hold',
       shortcutId: 'control-shift-hold'
     })
     privateManager.syncGlobalShortcut()
@@ -248,6 +253,7 @@ describe('DictationManager Linux shortcuts', () => {
       keepLastAudioSample: false,
       keepTranscriptHistory: true,
       overlayEnabled: false,
+      recordingMode: 'hold',
       shortcutId: 'control-option-hold'
     })
     privateManager.syncGlobalShortcut()
@@ -293,6 +299,137 @@ describe('DictationManager Linux shortcuts', () => {
         control: true,
         isAutoRepeat: false,
         key: 'Space',
+        meta: false,
+        shift: false,
+        type: 'keyDown'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('transcribing')
+    expect(browserWindow.window.webContents.send).toHaveBeenCalledWith(
+      DICTATION_CHANNELS.captureCommand,
+      { type: 'stop' }
+    )
+  })
+})
+
+describe('DictationManager recording modes', () => {
+  it('uses hold mode by starting after debounce and stopping on release', async () => {
+    vi.useFakeTimers()
+    const { browserWindow, privateManager } = createManager({ platform: 'darwin' })
+
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: true,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Alt',
+        meta: false,
+        shift: false,
+        type: 'keyDown'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('idle')
+    await vi.advanceTimersByTimeAsync(180)
+    expect(privateManager.controller.getSnapshot().state).toBe('recording')
+    expect(browserWindow.window.webContents.send).toHaveBeenCalledWith(
+      DICTATION_CHANNELS.captureCommand,
+      { type: 'start' }
+    )
+
+    privateManager.controller.recordingStartedAt = Date.now() - 1_000
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: false,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Alt',
+        meta: false,
+        shift: false,
+        type: 'keyUp'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('transcribing')
+    expect(browserWindow.window.webContents.send).toHaveBeenCalledWith(
+      DICTATION_CHANNELS.captureCommand,
+      { type: 'stop' }
+    )
+    vi.useRealTimers()
+  })
+
+  it('uses toggle mode by toggling once per shortcut activation and ignoring release', async () => {
+    const { browserWindow, privateManager } = createManager({ platform: 'darwin' })
+
+    privateManager.controller.updateSettings({
+      enabled: true,
+      keepAudioHistory: false,
+      keepLastAudioSample: false,
+      keepTranscriptHistory: true,
+      overlayEnabled: false,
+      recordingMode: 'toggle',
+      shortcutId: 'control-option-hold'
+    })
+
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: true,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Alt',
+        meta: false,
+        shift: false,
+        type: 'keyDown'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('recording')
+    expect(browserWindow.window.webContents.send).toHaveBeenCalledWith(
+      DICTATION_CHANNELS.captureCommand,
+      { type: 'start' }
+    )
+
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: true,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Alt',
+        meta: false,
+        shift: false,
+        type: 'keyDown'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('recording')
+
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: false,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Alt',
+        meta: false,
+        shift: false,
+        type: 'keyUp'
+      }
+    )
+    expect(privateManager.controller.getSnapshot().state).toBe('recording')
+
+    privateManager.controller.recordingStartedAt = Date.now() - 1_000
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: true,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Alt',
         meta: false,
         shift: false,
         type: 'keyDown'
@@ -364,6 +501,7 @@ describe('DictationManager completeCapture', () => {
       keepLastAudioSample: false,
       keepTranscriptHistory: true,
       overlayEnabled: false,
+      recordingMode: 'hold',
       shortcutId: 'control-option-hold'
     })
     await privateManager.controller.startRecording()
@@ -437,6 +575,7 @@ describe('DictationManager completeCapture', () => {
       keepLastAudioSample: false,
       keepTranscriptHistory: true,
       overlayEnabled: false,
+      recordingMode: 'hold',
       shortcutId: 'control-option-hold'
     })
     await privateManager.controller.startRecording()

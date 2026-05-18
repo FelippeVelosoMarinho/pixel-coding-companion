@@ -42,6 +42,8 @@ export type DictationState = 'idle' | 'recording' | 'transcribing' | 'inserting'
 
 export type DictationModifier = 'alt' | 'control' | 'meta' | 'shift'
 
+export type DictationRecordingMode = 'hold' | 'toggle'
+
 export type DictationShortcutId = 'control-option-hold' | 'control-shift-hold' | 'option-shift-hold'
 
 export type DictationShortcutOption = {
@@ -99,6 +101,7 @@ export type DictationSettings = {
   keepLastAudioSample: boolean
   keepTranscriptHistory: boolean
   overlayEnabled: boolean
+  recordingMode: DictationRecordingMode
   shortcutId: DictationShortcutId
 }
 
@@ -283,6 +286,10 @@ export type DictationApi = {
 
 export function isDictationShortcutId(value: unknown): value is DictationShortcutId {
   return DICTATION_SHORTCUT_OPTIONS.some((option) => option.id === value)
+}
+
+export function isDictationRecordingMode(value: unknown): value is DictationRecordingMode {
+  return value === 'hold' || value === 'toggle'
 }
 
 export function getDictationShortcutOption(id: DictationShortcutId): DictationShortcutOption {

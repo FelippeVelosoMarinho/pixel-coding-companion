@@ -42,6 +42,7 @@ function stubApi(): { api: CompanionApi; writeText: ReturnType<typeof vi.fn> } {
           keepLastAudioSample: false,
           keepTranscriptHistory: true,
           overlayEnabled: true,
+          recordingMode: 'hold',
           shortcutId: 'control-option-hold'
         },
         shortcut: 'Control+Option',
@@ -75,6 +76,7 @@ function stubApi(): { api: CompanionApi; writeText: ReturnType<typeof vi.fn> } {
           keepLastAudioSample: false,
           keepTranscriptHistory: true,
           overlayEnabled: true,
+          recordingMode: 'hold',
           shortcutId: 'control-option-hold'
         },
         shortcut: 'Control+Option',

@@ -161,11 +161,20 @@ export function DictationPanel({
     updatedAt: '',
     wordsDictatedToday: 0
   }
+  const isPushToTalkEnabled = featureSettings.localTranscriberRecordingMode === 'hold'
+  const isToggleRecordingMode = !isPushToTalkEnabled
 
   const updateShortcut = (shortcutId: DictationShortcutId): void => {
     onChangeFeatureSettings({
       ...featureSettings,
       localTranscriberShortcut: shortcutId
+    })
+  }
+
+  const updatePushToTalk = (checked: boolean): void => {
+    onChangeFeatureSettings({
+      ...featureSettings,
+      localTranscriberRecordingMode: checked ? 'hold' : 'toggle'
     })
   }
 
@@ -344,14 +353,10 @@ export function DictationPanel({
 
           <div className="dictation-setting-row">
             <div className="dictation-setting-copy">
-              <h3>
-                {dictationSnapshot?.backend.id === 'onnx-sherpa'
-                  ? 'Toggle shortcut'
-                  : 'Hold shortcut'}
-              </h3>
+              <h3>{isToggleRecordingMode ? 'Toggle shortcut' : 'Hold shortcut'}</h3>
               <p>
-                {dictationSnapshot?.backend.id === 'onnx-sherpa'
-                  ? 'Linux uses a toggle shortcut. Press once to start and again to stop.'
+                {isToggleRecordingMode
+                  ? 'Press the selected bind once to start recording, then press it again to transcribe and insert text.'
                   : 'Hold the selected bind to record. Release it to transcribe and insert text.'}
               </p>
               {linuxShortcutFallbackMessage ? (
@@ -360,6 +365,14 @@ export function DictationPanel({
             </div>
 
             <div className="dictation-setting-control">
+              <label className="feature-toggle feature-toggle--flat dictation-inline-toggle">
+                <input
+                  type="checkbox"
+                  checked={isPushToTalkEnabled}
+                  onChange={(event) => updatePushToTalk(event.currentTarget.checked)}
+                />
+                <span>Push to talk</span>
+              </label>
               <strong className="dictation-setting-current">
                 {dictationSnapshot?.shortcut ?? 'Control+Option'}
               </strong>

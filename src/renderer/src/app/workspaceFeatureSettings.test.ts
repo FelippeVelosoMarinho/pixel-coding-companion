@@ -18,6 +18,7 @@ describe('workspaceFeatureSettings', () => {
         keepLastDictationAudioSample: true,
         localTranscriberAudioInputDeviceId: 'mic-1',
         localTranscriberEnabled: true,
+        localTranscriberRecordingMode: 'toggle',
         localTranscriberShortcut: 'option-shift-hold',
         playSoundsUponFinishing: true
       })
@@ -28,6 +29,7 @@ describe('workspaceFeatureSettings', () => {
       keepLastDictationAudioSample: true,
       localTranscriberAudioInputDeviceId: 'mic-1',
       localTranscriberEnabled: true,
+      localTranscriberRecordingMode: 'toggle',
       localTranscriberShortcut: 'option-shift-hold',
       playSoundsUponFinishing: true
     })
@@ -42,6 +44,7 @@ describe('workspaceFeatureSettings', () => {
         keepLastDictationAudioSample: 'yes',
         localTranscriberAudioInputDeviceId: 42,
         localTranscriberEnabled: 'yes',
+        localTranscriberRecordingMode: 'press',
         localTranscriberShortcut: 'fn',
         playSoundsUponFinishing: 'yes'
       })
@@ -52,6 +55,7 @@ describe('workspaceFeatureSettings', () => {
       keepLastDictationAudioSample: false,
       localTranscriberAudioInputDeviceId: null,
       localTranscriberEnabled: false,
+      localTranscriberRecordingMode: 'hold',
       localTranscriberShortcut: 'control-option-hold',
       playSoundsUponFinishing: false
     })

@@ -625,6 +625,7 @@ function App(): React.JSX.Element {
         keepLastAudioSample: featureSettings.keepLastDictationAudioSample,
         keepTranscriptHistory: featureSettings.keepDictationTranscriptHistory,
         overlayEnabled: featureSettings.dictationOverlayEnabled,
+        recordingMode: featureSettings.localTranscriberRecordingMode,
         shortcutId: featureSettings.localTranscriberShortcut
       })
       .then(setDictationSnapshot)
@@ -635,6 +636,7 @@ function App(): React.JSX.Element {
     featureSettings.keepLastDictationAudioSample,
     featureSettings.keepDictationTranscriptHistory,
     featureSettings.localTranscriberEnabled,
+    featureSettings.localTranscriberRecordingMode,
     featureSettings.localTranscriberShortcut
   ])
 

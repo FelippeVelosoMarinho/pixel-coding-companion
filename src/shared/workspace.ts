@@ -1,4 +1,4 @@
-import type { DictationShortcutId } from './dictation'
+import type { DictationRecordingMode, DictationShortcutId } from './dictation'
 import type { CodeEditorId } from './system'
 import type { VaultConfig } from './vault'
 
@@ -85,6 +85,7 @@ export type WorkspaceFeatureSettings = {
   keepLastDictationAudioSample: boolean
   localTranscriberAudioInputDeviceId: string | null
   localTranscriberEnabled: boolean
+  localTranscriberRecordingMode: DictationRecordingMode
   localTranscriberShortcut: DictationShortcutId
   playSoundsUponFinishing: boolean
 }

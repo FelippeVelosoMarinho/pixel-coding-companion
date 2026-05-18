@@ -14,6 +14,7 @@ const featureSettings: WorkspaceFeatureSettings = {
   keepLastDictationAudioSample: false,
   localTranscriberAudioInputDeviceId: null,
   localTranscriberEnabled: false,
+  localTranscriberRecordingMode: 'hold',
   localTranscriberShortcut: 'control-option-hold',
   playSoundsUponFinishing: false
 }
@@ -32,6 +33,7 @@ const dictationSnapshot: DictationSnapshot = {
     keepLastAudioSample: false,
     keepTranscriptHistory: true,
     overlayEnabled: false,
+    recordingMode: 'hold',
     shortcutId: 'control-option-hold'
   },
   model: {
@@ -89,6 +91,7 @@ describe('DictationPanel', () => {
 
     expect(screen.getByRole('heading', { name: 'Dictation' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Enable local transcriber' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Push to talk' })).toBeChecked()
     expect(screen.getByRole('radiogroup', { name: 'Dictation bind' })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Dictation microphone' })).toBeInTheDocument()
     expect(screen.getByText('Allowed')).toBeInTheDocument()
@@ -186,6 +189,19 @@ describe('DictationPanel', () => {
     })
   })
 
+  it('updates the recording mode preference', () => {
+    const onChangeFeatureSettings = vi.fn()
+
+    renderDictationPanel({ onChangeFeatureSettings })
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Push to talk' }))
+
+    expect(onChangeFeatureSettings).toHaveBeenCalledWith({
+      ...featureSettings,
+      localTranscriberRecordingMode: 'toggle'
+    })
+  })
+
   it('updates the dictation microphone', () => {
     const onChangeFeatureSettings = vi.fn()
 
@@ -237,8 +253,22 @@ describe('DictationPanel', () => {
       screen.getByText(/Pixel downloads the required Parakeet ONNX assets directly into app data/)
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download Parakeet (~661 MB)' })).toBeInTheDocument()
+    expect(screen.getByText('Hold shortcut')).toBeInTheDocument()
+  })
+
+  it('reflects toggle recording mode in shortcut copy', () => {
+    renderDictationPanel({
+      featureSettings: {
+        ...featureSettings,
+        localTranscriberRecordingMode: 'toggle'
+      }
+    })
+
+    expect(screen.getByText('Toggle shortcut')).toBeInTheDocument()
     expect(
-      screen.getByText('Linux uses a toggle shortcut. Press once to start and again to stop.')
+      screen.getByText(
+        'Press the selected bind once to start recording, then press it again to transcribe and insert text.'
+      )
     ).toBeInTheDocument()
   })
 

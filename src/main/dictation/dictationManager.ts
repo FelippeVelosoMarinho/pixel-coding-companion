@@ -33,6 +33,7 @@ import {
 import { insertTextIntoActiveApplication } from './externalTextInsertion'
 import { GlobalModifierShortcutMonitor } from './globalModifierShortcutMonitor'
 import { ModifierHoldShortcut, type ModifierHoldKeyEvent } from './modifierHoldShortcut'
+import { ModifierToggleShortcut } from './modifierToggleShortcut'
 import { NativeDictationRuntime } from './nativeDictationRuntime'
 import { ParakeetModelInstaller } from './parakeetModelInstaller'
 import { SherpaOnnxModelInstaller } from './sherpaOnnxModelInstaller'
@@ -81,6 +82,7 @@ export class DictationManager {
   private readonly platform: NodeJS.Platform
   private readonly sherpaOnnxRuntime: SherpaOnnxRuntime
   private readonly shortcut = new ModifierHoldShortcut()
+  private readonly toggleShortcut = new ModifierToggleShortcut()
   private globalShortcutAccelerator: string | null = null
   private linuxShortcutAvailability: DictationShortcutAvailability = {
     mode: 'hold',
@@ -192,8 +194,7 @@ export class DictationManager {
     })
 
     window.on('closed', () => {
-      this.clearPendingStart()
-      this.shortcut.reset()
+      this.resetShortcutState()
     })
   }
 
@@ -226,6 +227,7 @@ export class DictationManager {
     ipcMain.handle(DICTATION_CHANNELS.loadSnapshot, () => this.controller.getSnapshot())
     ipcMain.handle(DICTATION_CHANNELS.updateSettings, async (_, settings: DictationSettings) => {
       const snapshot = this.controller.updateSettings(settings)
+      this.resetShortcutState()
       this.syncGlobalShortcut()
       this.syncGlobalShortcutMonitor(snapshot.settings.enabled)
       await this.overlayManager?.setEnabled(settings.overlayEnabled)
@@ -266,7 +268,7 @@ export class DictationManager {
     this.clearGlobalShortcutRetry()
     this.hasReportedGlobalShortcutPermissionError = false
     this.clearPendingStart()
-    this.shortcut.reset()
+    this.resetShortcutState()
     if (this.globalShortcutAccelerator) {
       this.electronGlobalShortcut.unregister(this.globalShortcutAccelerator)
       this.globalShortcutAccelerator = null
@@ -284,6 +286,18 @@ export class DictationManager {
   }
 
   private handleShortcutEvent(event: ModifierHoldKeyEvent): void {
+    const snapshot = this.controller.getSnapshot()
+    if (snapshot.settings.recordingMode === 'toggle') {
+      const action = this.toggleShortcut.update(event, snapshot.settings.shortcutId)
+      if (action.type === 'toggle_recording') {
+        this.clearPendingStart()
+        this.shortcut.reset()
+        this.overlayManager?.presentOnActiveDisplay()
+        void this.toggleRecording()
+      }
+      return
+    }
+
     const action = this.shortcut.update(event, this.controller.getShortcutId())
 
     if (action.type === 'schedule_start') {
@@ -353,6 +367,12 @@ export class DictationManager {
 
     clearTimeout(this.pendingStartTimer)
     this.pendingStartTimer = null
+  }
+
+  private resetShortcutState(): void {
+    this.clearPendingStart()
+    this.shortcut.reset()
+    this.toggleShortcut.reset()
   }
 
   private broadcastSnapshot(snapshot: DictationSnapshot): void {

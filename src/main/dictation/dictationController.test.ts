@@ -18,6 +18,7 @@ const enabledSettings = {
   keepLastAudioSample: false,
   keepTranscriptHistory: true,
   overlayEnabled: false,
+  recordingMode: 'hold' as const,
   shortcutId: 'control-option-hold' as const
 }
 
