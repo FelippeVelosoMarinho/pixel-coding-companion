@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   DICTATION_CHANNELS,
   type DictationBackendStatus,
-  type DictationModelInstallSnapshot
+  type DictationModelInstallSnapshot,
+  type DictationSettings
 } from '../../shared/dictation'
 import { DictationManager } from './dictationManager'
 import type { DictationBackend } from './dictationBackends'
@@ -19,15 +20,7 @@ type TestManagerAccess = {
     recordingStartedAt: number
     startRecording: () => Promise<{ state: string }>
     stopRecording: () => Promise<{ state: string }>
-    updateSettings: (settings: {
-      enabled: boolean
-      keepAudioHistory: boolean
-      keepLastAudioSample: boolean
-      keepTranscriptHistory: boolean
-      overlayEnabled: boolean
-      recordingMode: 'hold' | 'toggle'
-      shortcutId: 'control-option-hold' | 'control-shift-hold' | 'option-shift-hold'
-    }) => void
+    updateSettings: (settings: DictationSettings) => void
   }
   syncGlobalShortcut: () => void
 }
@@ -244,6 +237,24 @@ describe('DictationManager Linux shortcuts', () => {
     expect(register).toHaveBeenLastCalledWith('CommandOrControl+Shift+Space', expect.any(Function))
   })
 
+  it('registers a custom Linux shortcut globally', () => {
+    const { privateManager, register } = createManager()
+
+    privateManager.controller.updateSettings({
+      customShortcutAccelerator: 'Ctrl+Space',
+      enabled: true,
+      keepAudioHistory: false,
+      keepLastAudioSample: false,
+      keepTranscriptHistory: true,
+      overlayEnabled: false,
+      recordingMode: 'toggle',
+      shortcutId: 'custom'
+    })
+    privateManager.syncGlobalShortcut()
+
+    expect(register).toHaveBeenLastCalledWith('CommandOrControl+Space', expect.any(Function))
+  })
+
   it('disabling dictation unregisters the Linux shortcut', () => {
     const { privateManager, unregister } = createManager()
 
@@ -302,6 +313,162 @@ describe('DictationManager Linux shortcuts', () => {
         meta: false,
         shift: false,
         type: 'keyDown'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('transcribing')
+    expect(browserWindow.window.webContents.send).toHaveBeenCalledWith(
+      DICTATION_CHANNELS.captureCommand,
+      { type: 'stop' }
+    )
+  })
+
+  it('matches a custom Linux shortcut in focused fallback mode', async () => {
+    const { browserWindow, privateManager } = createManager({ registerReturns: false })
+    const preventDefault = vi.fn()
+
+    privateManager.controller.updateSettings({
+      customShortcutAccelerator: 'Ctrl+Space',
+      enabled: true,
+      keepAudioHistory: false,
+      keepLastAudioSample: false,
+      keepTranscriptHistory: true,
+      overlayEnabled: false,
+      recordingMode: 'toggle',
+      shortcutId: 'custom'
+    })
+    privateManager.syncGlobalShortcut()
+
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault },
+      {
+        alt: false,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Space',
+        meta: false,
+        shift: false,
+        type: 'keyDown'
+      }
+    )
+
+    expect(preventDefault).toHaveBeenCalledOnce()
+    expect(privateManager.controller.getSnapshot().state).toBe('recording')
+    expect(browserWindow.window.webContents.send).toHaveBeenCalledWith(
+      DICTATION_CHANNELS.captureCommand,
+      { type: 'start' }
+    )
+  })
+})
+
+describe('DictationManager macOS custom shortcuts', () => {
+  it('toggles recording for a custom chord in toggle mode', async () => {
+    const { browserWindow, privateManager } = createManager({ platform: 'darwin' })
+
+    privateManager.controller.updateSettings({
+      customShortcutAccelerator: 'CommandOrControl+Space',
+      enabled: true,
+      keepAudioHistory: false,
+      keepLastAudioSample: false,
+      keepTranscriptHistory: true,
+      overlayEnabled: false,
+      recordingMode: 'toggle',
+      shortcutId: 'custom'
+    })
+
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: false,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Space',
+        meta: false,
+        shift: false,
+        type: 'keyDown'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('recording')
+    expect(browserWindow.window.webContents.send).toHaveBeenCalledWith(
+      DICTATION_CHANNELS.captureCommand,
+      { type: 'start' }
+    )
+
+    privateManager.controller.recordingStartedAt = Date.now() - 1_000
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: false,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Space',
+        meta: false,
+        shift: false,
+        type: 'keyUp'
+      }
+    )
+
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: false,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Space',
+        meta: false,
+        shift: false,
+        type: 'keyDown'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('transcribing')
+    expect(browserWindow.window.webContents.send).toHaveBeenCalledWith(
+      DICTATION_CHANNELS.captureCommand,
+      { type: 'stop' }
+    )
+  })
+
+  it('starts and stops recording for a custom chord in hold mode', async () => {
+    const { browserWindow, privateManager } = createManager({ platform: 'darwin' })
+
+    privateManager.controller.updateSettings({
+      customShortcutAccelerator: 'CommandOrControl+Space',
+      enabled: true,
+      keepAudioHistory: false,
+      keepLastAudioSample: false,
+      keepTranscriptHistory: true,
+      overlayEnabled: false,
+      recordingMode: 'hold',
+      shortcutId: 'custom'
+    })
+
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: false,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Space',
+        meta: false,
+        shift: false,
+        type: 'keyDown'
+      }
+    )
+
+    expect(privateManager.controller.getSnapshot().state).toBe('recording')
+
+    privateManager.controller.recordingStartedAt = Date.now() - 1_000
+    browserWindow.beforeInputEventHandlers[0](
+      { preventDefault: vi.fn() },
+      {
+        alt: false,
+        control: true,
+        isAutoRepeat: false,
+        key: 'Space',
+        meta: false,
+        shift: false,
+        type: 'keyUp'
       }
     )
 

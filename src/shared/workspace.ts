@@ -84,6 +84,7 @@ export type WorkspaceFeatureSettings = {
   keepDictationTranscriptHistory: boolean
   keepLastDictationAudioSample: boolean
   localTranscriberAudioInputDeviceId: string | null
+  localTranscriberCustomShortcutAccelerator: string
   localTranscriberEnabled: boolean
   localTranscriberRecordingMode: DictationRecordingMode
   localTranscriberShortcut: DictationShortcutId

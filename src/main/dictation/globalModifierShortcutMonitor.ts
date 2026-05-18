@@ -1,5 +1,8 @@
 import { createRequire } from 'module'
-import type { DictationShortcutId } from '../../shared/dictation'
+import {
+  DICTATION_PRESET_NATIVE_MODES,
+  type DictationShortcutId
+} from '../../shared/dictation'
 import type { ModifierHoldKeyEvent } from './modifierHoldShortcut'
 import type { NativeDictationRuntime } from './nativeDictationRuntime'
 
@@ -35,12 +38,6 @@ const NATIVE_EVENT_TYPES = {
   keyDown: 10,
   keyUp: 11
 } as const
-
-const SHORTCUT_MODES: Record<DictationShortcutId, number> = {
-  'control-option-hold': 0,
-  'control-shift-hold': 1,
-  'option-shift-hold': 2
-}
 
 type NativeMonitorStartResult = 'started' | 'unavailable'
 
@@ -91,9 +88,10 @@ export class GlobalModifierShortcutMonitor {
   private startNativeAddonMonitor(shortcutId: DictationShortcutId): NativeMonitorStartResult {
     const addon = this.loadNativeAddon()
     if (!addon) return 'unavailable'
+    if (shortcutId === 'custom') return 'unavailable'
 
     try {
-      if (!addon.startMonitoring(SHORTCUT_MODES[shortcutId])) {
+      if (!addon.startMonitoring(DICTATION_PRESET_NATIVE_MODES[shortcutId])) {
         this.warnUnavailable(shortcutId)
         return 'unavailable'
       }

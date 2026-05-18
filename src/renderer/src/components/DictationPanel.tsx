@@ -1,13 +1,13 @@
 import {
-  DICTATION_SHORTCUT_OPTIONS,
   PARAKEET_COREML_MODEL_DOWNLOAD_SIZE_LABEL,
   PARAKEET_COREML_MODEL_URL,
+  createDictationShortcutAccelerator,
   getDictationShortcutLabel,
   type DictationMicrophonePermissionSnapshot,
-  type DictationShortcutId,
   type DictationSnapshot,
   type DictationStatsSnapshot
 } from '../../../shared/dictation'
+import { useState, type KeyboardEvent } from 'react'
 import type { WorkspaceFeatureSettings } from '../../../shared/workspace'
 import type { DictationAudioInputDevice } from '../app/dictationCapture'
 
@@ -163,12 +163,52 @@ export function DictationPanel({
   }
   const isPushToTalkEnabled = featureSettings.localTranscriberRecordingMode === 'hold'
   const isToggleRecordingMode = !isPushToTalkEnabled
+  const [isRecordingShortcut, setIsRecordingShortcut] = useState(false)
+  const shortcutInputLabel = getDictationShortcutLabel(
+    featureSettings.localTranscriberShortcut,
+    shortcutPlatform,
+    featureSettings.localTranscriberCustomShortcutAccelerator
+  )
+  const shortcutInputValue = isRecordingShortcut
+    ? 'Press desired key combination...'
+    : shortcutInputLabel
 
-  const updateShortcut = (shortcutId: DictationShortcutId): void => {
+  const updateCustomShortcut = (accelerator: string): void => {
     onChangeFeatureSettings({
       ...featureSettings,
-      localTranscriberShortcut: shortcutId
+      localTranscriberCustomShortcutAccelerator: accelerator,
+      localTranscriberShortcut: 'custom'
     })
+  }
+
+  const resetShortcut = (): void => {
+    onChangeFeatureSettings({
+      ...featureSettings,
+      localTranscriberCustomShortcutAccelerator: '',
+      localTranscriberShortcut: 'control-option-hold'
+    })
+  }
+
+  const captureCustomShortcut = (event: KeyboardEvent<HTMLInputElement>): void => {
+    event.preventDefault()
+    event.stopPropagation()
+
+    if (event.key === 'Escape') {
+      setIsRecordingShortcut(false)
+      return
+    }
+
+    if (event.key === 'Backspace' || event.key === 'Delete') {
+      resetShortcut()
+      setIsRecordingShortcut(false)
+      return
+    }
+
+    const accelerator = createDictationShortcutAccelerator(event)
+    if (!accelerator) return
+
+    updateCustomShortcut(accelerator)
+    setIsRecordingShortcut(false)
   }
 
   const updatePushToTalk = (checked: boolean): void => {
@@ -373,31 +413,17 @@ export function DictationPanel({
                 />
                 <span>Push to talk</span>
               </label>
-              <strong className="dictation-setting-current">
-                {dictationSnapshot?.shortcut ?? 'Control+Option'}
-              </strong>
-              <div
-                className="dictation-shortcut-options"
-                role="radiogroup"
-                aria-label="Dictation bind"
-              >
-                {DICTATION_SHORTCUT_OPTIONS.map((shortcut) => {
-                  const isSelected = featureSettings.localTranscriberShortcut === shortcut.id
-
-                  return (
-                    <button
-                      key={shortcut.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      className="dictation-shortcut-option"
-                      onClick={() => updateShortcut(shortcut.id)}
-                    >
-                      {getDictationShortcutLabel(shortcut.id, shortcutPlatform)}
-                    </button>
-                  )
-                })}
-              </div>
+              <label className="dictation-shortcut-recorder">
+                <span>Shortcut</span>
+                <input
+                  aria-label="Dictation shortcut"
+                  onBlur={() => setIsRecordingShortcut(false)}
+                  onFocus={() => setIsRecordingShortcut(true)}
+                  onKeyDown={captureCustomShortcut}
+                  readOnly
+                  value={shortcutInputValue}
+                />
+              </label>
             </div>
           </div>
         </section>

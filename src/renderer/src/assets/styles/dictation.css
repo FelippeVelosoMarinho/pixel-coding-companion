@@ -496,38 +496,30 @@
   font-weight: 700;
 }
 
-.dictation-shortcut-options {
+.dictation-shortcut-recorder {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-  min-width: 0;
+  gap: 6px;
+  width: min(100%, 360px);
+  color: var(--ev-c-text-2);
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.dictation-shortcut-option {
-  min-width: 0;
-  min-height: 32px;
+.dictation-shortcut-recorder input {
+  width: 100%;
+  min-height: 36px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
-  padding: 0 9px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.035);
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.04);
   color: var(--ev-c-text-1);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font: inherit;
   cursor: pointer;
-  transition:
-    background 120ms ease,
-    border-color 120ms ease;
 }
 
-.dictation-shortcut-option[aria-checked='true'] {
-  border-color: color-mix(in srgb, var(--active-project-color) 58%, rgba(255, 255, 255, 0.12));
-  background: color-mix(in srgb, var(--active-project-color) 16%, rgba(255, 255, 255, 0.04));
-}
-
-.dictation-shortcut-option:hover,
-.dictation-shortcut-option:focus-visible {
-  border-color: color-mix(in srgb, var(--active-project-color) 42%, rgba(255, 255, 255, 0.12));
+.dictation-shortcut-recorder input:focus {
+  border-color: color-mix(in srgb, var(--active-project-color) 48%, rgba(255, 255, 255, 0.12));
+  outline: none;
 }
 
 @media (max-width: 900px) {
@@ -565,10 +557,6 @@
 
   .dictation-panel--embedded {
     padding: 0;
-  }
-
-  .dictation-shortcut-options {
-    grid-template-columns: 1fr;
   }
 
   .dictation-stats-grid {

@@ -15,7 +15,15 @@ import type {
   DictationSettings,
   DictationSnapshot
 } from '../../shared/dictation'
-import { DICTATION_CHANNELS } from '../../shared/dictation'
+import {
+  DICTATION_CHANNELS,
+  getDictationShortcutAccelerator,
+  getDictationShortcutLabel,
+  getDictationShortcutTriggerKey,
+  matchesDictationShortcutInput,
+  normalizeDictationShortcutInputKey,
+  type DictationPresetShortcutId
+} from '../../shared/dictation'
 import { DictationController } from './dictationController'
 import {
   MockDictationBackend,
@@ -91,6 +99,7 @@ export class DictationManager {
   private globalShortcutRetryTimer: NodeJS.Timeout | null = null
   private hasReportedGlobalShortcutPermissionError = false
   private pendingStartTimer: NodeJS.Timeout | null = null
+  private customShortcutToggleArmed = true
 
   constructor({
     backend,
@@ -175,7 +184,7 @@ export class DictationManager {
         if (
           snapshot.shortcutAvailability.mode === 'toggle' &&
           snapshot.shortcutAvailability.scope === 'focused' &&
-          isLinuxShortcutEvent(input, snapshot.settings.shortcutId)
+          matchesDictationShortcutInput(snapshot.settings, input)
         ) {
           event.preventDefault()
           void this.handleLinuxToggleShortcut()
@@ -287,6 +296,11 @@ export class DictationManager {
 
   private handleShortcutEvent(event: ModifierHoldKeyEvent): void {
     const snapshot = this.controller.getSnapshot()
+    if (snapshot.settings.shortcutId === 'custom') {
+      this.handleCustomShortcutEvent(event, snapshot)
+      return
+    }
+
     if (snapshot.settings.recordingMode === 'toggle') {
       const action = this.toggleShortcut.update(event, snapshot.settings.shortcutId)
       if (action.type === 'toggle_recording') {
@@ -325,6 +339,75 @@ export class DictationManager {
     }
   }
 
+  private handleCustomShortcutEvent(
+    event: ModifierHoldKeyEvent,
+    snapshot: DictationSnapshot
+  ): void {
+    const input = {
+      alt: event.alt,
+      control: event.control,
+      key: event.key,
+      meta: event.meta,
+      shift: event.shift,
+      type: event.type
+    }
+    const matches = matchesDictationShortcutInput(snapshot.settings, input)
+    const triggerKey = getDictationShortcutTriggerKey(snapshot.settings, this.platform)
+
+    if (snapshot.settings.recordingMode === 'toggle') {
+      if (
+        event.type === 'keyUp' &&
+        normalizeDictationShortcutInputKey(event.key) === triggerKey
+      ) {
+        this.customShortcutToggleArmed = true
+        return
+      }
+
+      if (!matches) {
+        this.customShortcutToggleArmed = true
+        return
+      }
+
+      if (event.type !== 'keyDown') return
+      if (!this.customShortcutToggleArmed) return
+
+      this.customShortcutToggleArmed = false
+      this.clearPendingStart()
+      this.shortcut.reset()
+      this.toggleShortcut.reset()
+      this.overlayManager?.presentOnActiveDisplay()
+      void this.toggleRecording()
+      return
+    }
+
+    const state = snapshot.state
+
+    if (event.type === 'keyDown' && matches) {
+      if (state === 'idle' || state === 'error') {
+        this.clearPendingStart()
+        this.overlayManager?.presentOnActiveDisplay()
+        void this.controller.startRecording()
+      }
+      return
+    }
+
+    if (state !== 'recording') return
+
+    if (
+      event.type === 'keyUp' &&
+      normalizeDictationShortcutInputKey(event.key) === triggerKey
+    ) {
+      this.overlayManager?.presentOnActiveDisplay()
+      void this.controller.stopRecording()
+      return
+    }
+
+    if (!matches) {
+      this.overlayManager?.presentOnActiveDisplay()
+      void this.controller.stopRecording()
+    }
+  }
+
   private syncGlobalShortcutMonitor(enabled: boolean): void {
     if (this.platform === 'linux') return
 
@@ -335,7 +418,9 @@ export class DictationManager {
       return
     }
 
-    if (this.globalShortcutMonitor.start(this.controller.getShortcutId())) {
+    const monitorShortcutId = this.getGlobalShortcutMonitorId(this.controller.getShortcutId())
+
+    if (this.globalShortcutMonitor.start(monitorShortcutId)) {
       this.hasReportedGlobalShortcutPermissionError = false
       return
     }
@@ -373,6 +458,16 @@ export class DictationManager {
     this.clearPendingStart()
     this.shortcut.reset()
     this.toggleShortcut.reset()
+    this.customShortcutToggleArmed = true
+  }
+
+  private getGlobalShortcutMonitorId(
+    shortcutId: DictationShortcutId
+  ): DictationPresetShortcutId {
+    // The native monitor streams all key events; shortcut matching happens in TypeScript.
+    if (shortcutId === 'custom') return 'control-option-hold'
+
+    return shortcutId
   }
 
   private broadcastSnapshot(snapshot: DictationSnapshot): void {
@@ -498,7 +593,7 @@ export class DictationManager {
     const snapshot = this.controller.getSnapshot()
     if (!snapshot.settings.enabled) return
 
-    const accelerator = getLinuxShortcutAccelerator(snapshot.settings.shortcutId)
+    const accelerator = getDictationShortcutAccelerator(snapshot.settings, 'linux')
     const registered = this.tryRegisterLinuxShortcut(accelerator)
     if (registered) {
       this.globalShortcutAccelerator = accelerator
@@ -511,7 +606,13 @@ export class DictationManager {
     }
 
     this.linuxShortcutAvailability = {
-      message: getLinuxShortcutFallbackMessage(snapshot.shortcut),
+      message: getLinuxShortcutFallbackMessage(
+        getDictationShortcutLabel(
+          snapshot.settings.shortcutId,
+          'linux',
+          snapshot.settings.customShortcutAccelerator
+        )
+      ),
       mode: 'toggle',
       scope: 'focused'
     }
@@ -593,36 +694,6 @@ function createModelInstaller({
   })
 }
 
-function getLinuxShortcutAccelerator(shortcutId: DictationShortcutId): string {
-  if (shortcutId === 'control-shift-hold') return 'CommandOrControl+Shift+Space'
-  if (shortcutId === 'option-shift-hold') return 'Alt+Shift+Space'
-
-  return 'CommandOrControl+Alt+Space'
-}
-
 function getLinuxShortcutFallbackMessage(shortcut: string): string {
   return `Pixel could not register ${shortcut} as a global Linux shortcut. Another app or desktop session may already be using it, so the bind will work while Pixel is focused.`
-}
-
-function isLinuxShortcutEvent(
-  input: Pick<
-    Electron.Input,
-    'alt' | 'control' | 'isAutoRepeat' | 'key' | 'meta' | 'shift' | 'type'
-  >,
-  shortcutId: DictationShortcutId
-): boolean {
-  if (input.type !== 'keyDown' || input.isAutoRepeat) return false
-
-  const isSpace = input.key === ' ' || input.key.toLowerCase() === 'space'
-  if (!isSpace || input.meta) return false
-
-  if (shortcutId === 'control-shift-hold') {
-    return input.control && input.shift && !input.alt
-  }
-
-  if (shortcutId === 'option-shift-hold') {
-    return input.alt && input.shift && !input.control
-  }
-
-  return input.control && input.alt && !input.shift
 }

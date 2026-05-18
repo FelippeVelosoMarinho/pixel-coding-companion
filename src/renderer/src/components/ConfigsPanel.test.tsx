@@ -12,6 +12,7 @@ const featureSettings: WorkspaceFeatureSettings = {
   keepDictationTranscriptHistory: true,
   keepLastDictationAudioSample: false,
   localTranscriberAudioInputDeviceId: null,
+  localTranscriberCustomShortcutAccelerator: '',
   localTranscriberEnabled: false,
   localTranscriberRecordingMode: 'hold',
   localTranscriberShortcut: 'control-option-hold',

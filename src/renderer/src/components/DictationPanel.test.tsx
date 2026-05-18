@@ -13,6 +13,7 @@ const featureSettings: WorkspaceFeatureSettings = {
   keepDictationTranscriptHistory: true,
   keepLastDictationAudioSample: false,
   localTranscriberAudioInputDeviceId: null,
+  localTranscriberCustomShortcutAccelerator: '',
   localTranscriberEnabled: false,
   localTranscriberRecordingMode: 'hold',
   localTranscriberShortcut: 'control-option-hold',
@@ -92,7 +93,9 @@ describe('DictationPanel', () => {
     expect(screen.getByRole('heading', { name: 'Dictation' })).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Enable local transcriber' })).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Push to talk' })).toBeChecked()
-    expect(screen.getByRole('radiogroup', { name: 'Dictation bind' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Dictation shortcut' })).toHaveValue(
+      getDictationShortcutLabel('control-option-hold', process.platform)
+    )
     expect(screen.getByRole('combobox', { name: 'Dictation microphone' })).toBeInTheDocument()
     expect(screen.getByText('Allowed')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download Parakeet (~461 MB)' })).toBeInTheDocument()
@@ -172,20 +175,70 @@ describe('DictationPanel', () => {
     expect(screen.queryByRole('button', { name: 'Open macOS settings' })).not.toBeInTheDocument()
   })
 
-  it('updates the dictation bind', () => {
+  it('records Ctrl+Space from the shortcut field', () => {
     const onChangeFeatureSettings = vi.fn()
 
     renderDictationPanel({ onChangeFeatureSettings })
 
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: getDictationShortcutLabel('option-shift-hold', process.platform)
-      })
-    )
+    const shortcutInput = screen.getByRole('textbox', { name: 'Dictation shortcut' })
+    fireEvent.focus(shortcutInput)
+    fireEvent.keyDown(shortcutInput, {
+      altKey: false,
+      ctrlKey: true,
+      key: 'Space',
+      metaKey: false,
+      shiftKey: false
+    })
 
     expect(onChangeFeatureSettings).toHaveBeenCalledWith({
       ...featureSettings,
-      localTranscriberShortcut: 'option-shift-hold'
+      localTranscriberCustomShortcutAccelerator: 'CommandOrControl+Space',
+      localTranscriberShortcut: 'custom'
+    })
+  })
+
+  it('shows the default shortcut when custom mode has no saved accelerator', () => {
+    renderDictationPanel({
+      featureSettings: {
+        ...featureSettings,
+        localTranscriberCustomShortcutAccelerator: '',
+        localTranscriberShortcut: 'custom'
+      }
+    })
+
+    expect(screen.getByRole('textbox', { name: 'Dictation shortcut' })).toHaveValue(
+      getDictationShortcutLabel('control-option-hold', process.platform)
+    )
+  })
+
+  it('resets the shortcut field to the default shortcut', () => {
+    const onChangeFeatureSettings = vi.fn()
+
+    renderDictationPanel({
+      featureSettings: {
+        ...featureSettings,
+        localTranscriberCustomShortcutAccelerator: 'CommandOrControl+Alt+D',
+        localTranscriberShortcut: 'custom'
+      },
+      onChangeFeatureSettings
+    })
+
+    const shortcutInput = screen.getByRole('textbox', { name: 'Dictation shortcut' })
+    expect(shortcutInput).toHaveValue('Ctrl+Alt+D')
+
+    fireEvent.focus(shortcutInput)
+    fireEvent.keyDown(shortcutInput, {
+      altKey: false,
+      ctrlKey: false,
+      key: 'Backspace',
+      metaKey: false,
+      shiftKey: false
+    })
+
+    expect(onChangeFeatureSettings).toHaveBeenCalledWith({
+      ...featureSettings,
+      localTranscriberCustomShortcutAccelerator: '',
+      localTranscriberShortcut: 'control-option-hold'
     })
   })
 

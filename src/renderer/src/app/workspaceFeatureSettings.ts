@@ -1,4 +1,8 @@
-import { isDictationRecordingMode, isDictationShortcutId } from '../../../shared/dictation'
+import {
+  isDictationRecordingMode,
+  isDictationShortcutId,
+  normalizeDictationShortcutAccelerator
+} from '../../../shared/dictation'
 import type { WorkspaceFeatureSettings } from '../../../shared/workspace'
 
 export const DEFAULT_WORKSPACE_FEATURE_SETTINGS: WorkspaceFeatureSettings = {
@@ -7,6 +11,7 @@ export const DEFAULT_WORKSPACE_FEATURE_SETTINGS: WorkspaceFeatureSettings = {
   keepDictationTranscriptHistory: true,
   keepLastDictationAudioSample: false,
   localTranscriberAudioInputDeviceId: null,
+  localTranscriberCustomShortcutAccelerator: '',
   localTranscriberEnabled: false,
   localTranscriberRecordingMode: 'hold',
   localTranscriberShortcut: 'control-option-hold',
@@ -41,13 +46,14 @@ export function normalizeWorkspaceFeatureSettings(value: unknown): WorkspaceFeat
       typeof settings.localTranscriberAudioInputDeviceId === 'string'
         ? settings.localTranscriberAudioInputDeviceId
         : DEFAULT_WORKSPACE_FEATURE_SETTINGS.localTranscriberAudioInputDeviceId,
+    localTranscriberCustomShortcutAccelerator: normalizeDictationShortcutAccelerator(
+      settings.localTranscriberCustomShortcutAccelerator
+    ),
     localTranscriberEnabled:
       typeof settings.localTranscriberEnabled === 'boolean'
         ? settings.localTranscriberEnabled
         : DEFAULT_WORKSPACE_FEATURE_SETTINGS.localTranscriberEnabled,
-    localTranscriberRecordingMode: isDictationRecordingMode(
-      settings.localTranscriberRecordingMode
-    )
+    localTranscriberRecordingMode: isDictationRecordingMode(settings.localTranscriberRecordingMode)
       ? settings.localTranscriberRecordingMode
       : DEFAULT_WORKSPACE_FEATURE_SETTINGS.localTranscriberRecordingMode,
     localTranscriberShortcut: isDictationShortcutId(settings.localTranscriberShortcut)

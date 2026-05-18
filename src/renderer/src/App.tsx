@@ -620,6 +620,7 @@ function App(): React.JSX.Element {
 
     void window.api.dictation
       .updateSettings({
+        customShortcutAccelerator: featureSettings.localTranscriberCustomShortcutAccelerator,
         enabled: featureSettings.localTranscriberEnabled,
         keepAudioHistory: featureSettings.keepDictationAudioHistory,
         keepLastAudioSample: featureSettings.keepLastDictationAudioSample,
@@ -635,6 +636,7 @@ function App(): React.JSX.Element {
     featureSettings.keepDictationAudioHistory,
     featureSettings.keepLastDictationAudioSample,
     featureSettings.keepDictationTranscriptHistory,
+    featureSettings.localTranscriberCustomShortcutAccelerator,
     featureSettings.localTranscriberEnabled,
     featureSettings.localTranscriberRecordingMode,
     featureSettings.localTranscriberShortcut

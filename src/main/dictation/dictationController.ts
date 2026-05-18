@@ -13,11 +13,13 @@ import type {
 import {
   PARAKEET_COREML_MODEL_DOWNLOAD_SIZE_LABEL,
   PARAKEET_COREML_MODEL_URL,
-  getDictationShortcutLabel
+  getDictationShortcutLabel,
+  normalizeDictationShortcutAccelerator
 } from '../../shared/dictation'
 import type { DictationBackend } from './dictationBackends'
 
 const DEFAULT_DICTATION_SETTINGS: DictationSettings = {
+  customShortcutAccelerator: '',
   enabled: false,
   keepAudioHistory: false,
   keepLastAudioSample: false,
@@ -135,7 +137,11 @@ export class DictationController {
       lastTranscriptId: this.lastTranscriptId,
       model: this.getModelSnapshot(),
       settings: this.settings,
-      shortcut: getDictationShortcutLabel(this.settings.shortcutId, shortcutPlatform),
+      shortcut: getDictationShortcutLabel(
+        this.settings.shortcutId,
+        shortcutPlatform,
+        this.settings.customShortcutAccelerator
+      ),
       shortcutAvailability: this.getShortcutAvailability(),
       state: this.state
     }
@@ -262,6 +268,9 @@ export class DictationController {
 
   updateSettings(settings: DictationSettings): DictationSnapshot {
     this.settings = {
+      customShortcutAccelerator: normalizeDictationShortcutAccelerator(
+        settings.customShortcutAccelerator
+      ),
       enabled: settings.enabled,
       keepAudioHistory: settings.keepAudioHistory,
       keepLastAudioSample: settings.keepLastAudioSample,
