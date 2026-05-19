@@ -8,13 +8,92 @@
   padding: 22px 24px;
 }
 
+.dictation-workspace-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 24px;
+}
+
+.dictation-workspace-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.dictation-workspace-panel__header h1,
+.audio-transcripts-panel__header h1 {
+  margin: 0;
+  color: var(--ev-c-text-1);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+.dictation-workspace-panel__header p,
+.audio-transcripts-panel__header p {
+  margin: 5px 0 0;
+  color: var(--ev-c-text-3);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.dictation-workspace-tabs {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dictation-workspace-tabs button {
+  min-width: 0;
+  min-height: 30px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--ev-c-text-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.dictation-workspace-tabs button[aria-selected='true'] {
+  background: color-mix(in srgb, var(--active-project-color) 18%, rgba(255, 255, 255, 0.05));
+  color: var(--ev-c-text-1);
+}
+
+.dictation-workspace-tabs button:hover,
+.dictation-workspace-tabs button:focus-visible {
+  color: var(--ev-c-text-1);
+  outline: none;
+}
+
+.dictation-workspace-panel__tab {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .dictation-history-panel {
   display: grid;
   height: 100%;
   min-height: 0;
   grid-template-rows: auto auto auto minmax(0, 1fr);
   gap: 14px;
-  padding: 24px;
   overflow: hidden;
 }
 
@@ -137,6 +216,72 @@
   min-height: 28px;
   padding: 0 10px;
   font-size: 11px;
+}
+
+.audio-transcripts-panel {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 14px;
+  overflow: hidden;
+}
+
+.audio-transcripts-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.audio-transcripts-panel__surface {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 14px;
+  overflow: hidden;
+}
+
+.audio-transcripts-panel__controls {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+}
+
+.audio-transcripts-panel__meta {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.audio-transcripts-panel__meta small,
+.audio-transcripts-panel__empty {
+  color: var(--ev-c-text-2);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.audio-transcripts-panel__empty {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.audio-transcripts-panel .dictation-file-transcript {
+  height: 100%;
+  max-height: none;
+  resize: none;
 }
 
 .dictation-panel--embedded {
@@ -567,8 +712,27 @@
     padding: 16px;
   }
 
-  .dictation-history-panel {
+  .dictation-workspace-panel {
     padding: 16px;
+  }
+
+  .dictation-workspace-panel__header,
+  .audio-transcripts-panel__header,
+  .audio-transcripts-panel__controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dictation-workspace-tabs {
+    width: 100%;
+  }
+
+  .dictation-workspace-tabs button {
+    flex: 1 1 0;
+  }
+
+  .dictation-history-panel {
+    padding: 0;
   }
 
   .dictation-history-panel__header {

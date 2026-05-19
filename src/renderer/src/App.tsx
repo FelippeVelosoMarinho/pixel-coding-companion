@@ -29,7 +29,7 @@ import {
 import { CompanionCatalogPanel } from './components/CompanionCatalogPanel'
 import { CompanionPanel } from './components/CompanionPanel'
 import { ConfigsPanel } from './components/ConfigsPanel'
-import { DictationHistoryPanel } from './components/DictationHistoryPanel'
+import { DictationWorkspacePanel } from './components/DictationWorkspacePanel'
 import { LoadingScreen } from './components/LoadingScreen'
 import { OnboardingFlow, type OnboardingResult } from './components/OnboardingFlow'
 import { ProjectFormModal } from './components/ProjectFormModal'
@@ -735,7 +735,7 @@ function App(): React.JSX.Element {
     {
       icon: 'dictation',
       id: 'dictation',
-      label: 'Dictation history'
+      label: 'Dictation'
     },
     {
       icon: 'vaults',
@@ -1882,7 +1882,7 @@ function App(): React.JSX.Element {
           terminalThemeId={terminalThemeId}
         />
       ) : activeActivityItemId === 'dictation' ? (
-        <DictationHistoryPanel
+        <DictationWorkspacePanel
           entries={dictationHistoryEntries}
           query={dictationHistoryQuery}
           stats={dictationStats}

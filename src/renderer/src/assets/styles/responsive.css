@@ -44,6 +44,7 @@
   .session-panel,
   .configs-panel,
   .dictation-panel,
+  .dictation-workspace-panel,
   .vault-workspace-panel,
   .companion-catalog-panel,
   .companion-panel {
@@ -71,6 +72,7 @@
   .session-panel,
   .configs-panel,
   .dictation-panel,
+  .dictation-workspace-panel,
   .vault-workspace-panel,
   .companion-catalog-panel {
     min-height: 560px;
