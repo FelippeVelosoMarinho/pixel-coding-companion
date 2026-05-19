@@ -16,9 +16,7 @@ export function workspaceDefaultFolderValidationMessage(normalizedPath: string):
   return null
 }
 
-export function resolveWorkspaceFolderFallback(
-  ...candidates: Array<string | undefined>
-): string {
+export function resolveWorkspaceFolderFallback(...candidates: Array<string | undefined>): string {
   for (const raw of candidates) {
     const normalized = normalizeWorkspaceFolderPath(raw ?? '')
     if (normalized) return normalized

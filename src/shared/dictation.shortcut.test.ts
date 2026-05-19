@@ -14,18 +14,15 @@ describe('resolveDictationShortcut', () => {
     ['control-shift-hold', 'linux', 'CommandOrControl+Shift+Space', 'Ctrl+Shift+Space'],
     ['option-shift-hold', 'linux', 'Alt+Shift+Space', 'Alt+Shift+Space'],
     ['control-option-hold', 'darwin', 'CommandOrControl+Alt+Space', 'Control+Option']
-  ] as const)(
-    'resolves preset %s on %s',
-    (shortcutId, platform, accelerator, label) => {
-      expect(resolveDictationShortcut({ customShortcutAccelerator: '', shortcutId }, platform)).toEqual(
-        {
-          accelerator,
-          label,
-          shortcutId
-        }
-      )
-    }
-  )
+  ] as const)('resolves preset %s on %s', (shortcutId, platform, accelerator, label) => {
+    expect(
+      resolveDictationShortcut({ customShortcutAccelerator: '', shortcutId }, platform)
+    ).toEqual({
+      accelerator,
+      label,
+      shortcutId
+    })
+  })
 
   it('resolves custom accelerators on linux', () => {
     expect(
@@ -94,7 +91,9 @@ describe('getDictationShortcutAccelerator', () => {
 describe('getDictationShortcutLabel', () => {
   it('matches resolveDictationShortcut labels', () => {
     expect(getDictationShortcutLabel('control-shift-hold', 'linux')).toBe('Ctrl+Shift+Space')
-    expect(getDictationShortcutLabel('custom', 'linux', 'CommandOrControl+Space')).toBe('Ctrl+Space')
+    expect(getDictationShortcutLabel('custom', 'linux', 'CommandOrControl+Space')).toBe(
+      'Ctrl+Space'
+    )
   })
 })
 

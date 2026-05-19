@@ -382,10 +382,7 @@ export class DictationManager {
     const triggerKey = getDictationShortcutTriggerKey(snapshot.settings, this.platform)
 
     if (snapshot.settings.recordingMode === 'toggle') {
-      if (
-        event.type === 'keyUp' &&
-        normalizeDictationShortcutInputKey(event.key) === triggerKey
-      ) {
+      if (event.type === 'keyUp' && normalizeDictationShortcutInputKey(event.key) === triggerKey) {
         this.customShortcutToggleArmed = true
         return
       }
@@ -420,10 +417,7 @@ export class DictationManager {
 
     if (state !== 'recording') return
 
-    if (
-      event.type === 'keyUp' &&
-      normalizeDictationShortcutInputKey(event.key) === triggerKey
-    ) {
+    if (event.type === 'keyUp' && normalizeDictationShortcutInputKey(event.key) === triggerKey) {
       this.overlayManager?.presentOnActiveDisplay()
       void this.controller.stopRecording()
       return
@@ -488,9 +482,7 @@ export class DictationManager {
     this.customShortcutToggleArmed = true
   }
 
-  private getGlobalShortcutMonitorId(
-    shortcutId: DictationShortcutId
-  ): DictationPresetShortcutId {
+  private getGlobalShortcutMonitorId(shortcutId: DictationShortcutId): DictationPresetShortcutId {
     // The native monitor streams all key events; shortcut matching happens in TypeScript.
     if (shortcutId === 'custom') return 'control-option-hold'
 

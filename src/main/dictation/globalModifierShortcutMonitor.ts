@@ -1,8 +1,5 @@
 import { createRequire } from 'module'
-import {
-  DICTATION_PRESET_NATIVE_MODES,
-  type DictationShortcutId
-} from '../../shared/dictation'
+import { DICTATION_PRESET_NATIVE_MODES, type DictationShortcutId } from '../../shared/dictation'
 import type { ModifierHoldKeyEvent } from './modifierHoldShortcut'
 import type { NativeDictationRuntime } from './nativeDictationRuntime'
 

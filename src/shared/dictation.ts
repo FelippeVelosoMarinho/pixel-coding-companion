@@ -423,10 +423,7 @@ export function getDictationShortcutLabel(
   platform: NodeJS.Platform = process.platform,
   customShortcutAccelerator = ''
 ): string {
-  return resolveDictationShortcut(
-    { customShortcutAccelerator, shortcutId: id },
-    platform
-  ).label
+  return resolveDictationShortcut({ customShortcutAccelerator, shortcutId: id }, platform).label
 }
 
 export function matchesDictationShortcutInput(
@@ -436,10 +433,7 @@ export function matchesDictationShortcutInput(
   if (input.type !== 'keyDown' || input.isAutoRepeat) return false
 
   if (settings.shortcutId === 'custom') {
-    return matchesDictationShortcutAccelerator(
-      settings.customShortcutAccelerator ?? '',
-      input
-    )
+    return matchesDictationShortcutAccelerator(settings.customShortcutAccelerator ?? '', input)
   }
 
   const isSpace = input.key === ' ' || input.key.toLowerCase() === 'space'
