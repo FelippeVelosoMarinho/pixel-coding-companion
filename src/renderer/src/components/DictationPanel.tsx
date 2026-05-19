@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   PARAKEET_COREML_MODEL_DOWNLOAD_SIZE_LABEL,
   PARAKEET_COREML_MODEL_URL,
@@ -27,6 +28,8 @@ type DictationPanelProps = {
   onRequestMicrophonePermission: () => Promise<DictationMicrophonePermissionSnapshot>
   onTestDictation: () => void
 }
+
+type FileTranscriptionUiState = 'idle' | 'transcribing' | 'done' | 'error'
 
 function getBackendStatusLabel(snapshot?: DictationSnapshot | null): string {
   if (!snapshot) return 'Checking'
@@ -120,6 +123,12 @@ export function DictationPanel({
   onRequestMicrophonePermission,
   onTestDictation
 }: DictationPanelProps): React.JSX.Element {
+  const [fileTranscriptionState, setFileTranscriptionState] =
+    useState<FileTranscriptionUiState>('idle')
+  const [fileTranscriptionError, setFileTranscriptionError] = useState<string | null>(null)
+  const [fileTranscriptionName, setFileTranscriptionName] = useState<string | null>(null)
+  const [fileTranscript, setFileTranscript] = useState<string>('')
+  const [fileTranscriptCopied, setFileTranscriptCopied] = useState(false)
   const dictationBackendLabel = dictationSnapshot?.backend.label ?? 'Local backend'
   const dictationBackendStatus = getBackendStatusLabel(dictationSnapshot)
   const dictationBackendMessage =
@@ -223,6 +232,46 @@ export function DictationPanel({
       ...featureSettings,
       localTranscriberAudioInputDeviceId: deviceId || null
     })
+  }
+
+  const transcribeAudioFile = async (): Promise<void> => {
+    setFileTranscriptionError(null)
+    setFileTranscriptCopied(false)
+
+    try {
+      const pickedFile = await window.api.dictation.pickTranscriptionAudioFile()
+      if (pickedFile.canceled) return
+
+      setFileTranscriptionName(pickedFile.fileName)
+      setFileTranscript('')
+      setFileTranscriptionState('transcribing')
+
+      const result = await window.api.dictation.transcribeAudioFile({
+        filePath: pickedFile.filePath
+      })
+
+      if (!result.ok) {
+        setFileTranscriptionError(result.reason)
+        setFileTranscriptionState('error')
+        return
+      }
+
+      setFileTranscriptionName(result.fileName)
+      setFileTranscript(result.transcript.text)
+      setFileTranscriptionState('done')
+    } catch (error) {
+      setFileTranscriptionError(
+        error instanceof Error ? error.message : 'Could not transcribe the audio file.'
+      )
+      setFileTranscriptionState('error')
+    }
+  }
+
+  const copyFileTranscript = (): void => {
+    if (!fileTranscript) return
+
+    window.api.clipboard.writeText(fileTranscript)
+    setFileTranscriptCopied(true)
   }
 
   const content = (
@@ -563,6 +612,63 @@ export function DictationPanel({
                   Test transcription
                 </button>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="dictation-settings-group" aria-labelledby="dictation-file-title">
+          <h2 id="dictation-file-title">Audio File</h2>
+
+          <div className="dictation-setting-row">
+            <div className="dictation-setting-copy">
+              <div className="dictation-setting-title-row">
+                <h3>M4A transcript</h3>
+                <small
+                  className={`dictation-config__pill dictation-config__pill--${fileTranscriptionState}`}
+                  role="status"
+                >
+                  {fileTranscriptionState}
+                </small>
+              </div>
+              <p>Transcribe one local audio file and copy the plain text.</p>
+              {fileTranscriptionName ? (
+                <small className="dictation-config__notice">{fileTranscriptionName}</small>
+              ) : null}
+              {fileTranscriptionError ? (
+                <small className="dictation-config__error" role="alert">
+                  {fileTranscriptionError}
+                </small>
+              ) : null}
+            </div>
+
+            <div className="dictation-setting-control">
+              <div className="dictation-config__actions">
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={fileTranscriptionState === 'transcribing'}
+                  onClick={() => void transcribeAudioFile()}
+                >
+                  {fileTranscriptionState === 'transcribing' ? 'Transcribing...' : 'Choose M4A'}
+                </button>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={!fileTranscript}
+                  onClick={copyFileTranscript}
+                >
+                  {fileTranscriptCopied ? 'Copied' : 'Copy transcript'}
+                </button>
+              </div>
+
+              {fileTranscript ? (
+                <textarea
+                  readOnly
+                  aria-label="Audio file transcript"
+                  className="dictation-file-transcript"
+                  value={fileTranscript}
+                />
+              ) : null}
             </div>
           </div>
         </section>

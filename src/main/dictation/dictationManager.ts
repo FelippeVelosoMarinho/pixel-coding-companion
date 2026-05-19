@@ -1,11 +1,14 @@
 import { randomUUID } from 'crypto'
-import { BrowserWindow, globalShortcut, ipcMain } from 'electron'
+import { BrowserWindow, dialog, globalShortcut, ipcMain, type OpenDialogOptions } from 'electron'
 import { mkdir, rm, writeFile } from 'fs/promises'
-import { join } from 'path'
+import { basename, join } from 'path'
 import type {
   DictationCaptureCommand,
   DictationCaptureResult,
   DictationExternalInsertRequest,
+  DictationFilePickResult,
+  DictationFileTranscriptionRequest,
+  DictationFileTranscriptionResult,
   DictationInsertRequest,
   DictationInsertionResult,
   DictationModelInstallSnapshot,
@@ -39,6 +42,7 @@ import {
   requestMicrophonePermission
 } from './dictationPermissions'
 import { insertTextIntoActiveApplication } from './externalTextInsertion'
+import { FileTranscriptionManager } from './fileTranscriptionManager'
 import { GlobalModifierShortcutMonitor } from './globalModifierShortcutMonitor'
 import { ModifierHoldShortcut, type ModifierHoldKeyEvent } from './modifierHoldShortcut'
 import { ModifierToggleShortcut } from './modifierToggleShortcut'
@@ -51,6 +55,7 @@ const MODIFIER_HOLD_DEBOUNCE_MS = 180
 const GLOBAL_SHORTCUT_RETRY_MS = 3000
 
 type DictationGlobalShortcut = Pick<typeof globalShortcut, 'register' | 'unregister'>
+type DictationDialog = Pick<typeof dialog, 'showOpenDialog'>
 type DictationWindowRegistry = Pick<typeof BrowserWindow, 'getAllWindows' | 'getFocusedWindow'>
 
 type DictationModelInstaller = {
@@ -63,6 +68,8 @@ type DictationManagerOptions = {
   browserWindows?: DictationWindowRegistry
   debounceMs?: number
   electronGlobalShortcut?: DictationGlobalShortcut
+  electronDialog?: DictationDialog
+  fileTranscriptionManager?: Pick<FileTranscriptionManager, 'transcribe'>
   getAppPath?: () => string
   getMainWindow?: () => BrowserWindow | null
   getResourcesPath?: () => string
@@ -79,7 +86,9 @@ export class DictationManager {
   private readonly controller: DictationController
   private readonly debounceMs: number
   private readonly browserWindows: DictationWindowRegistry
+  private readonly electronDialog: DictationDialog
   private readonly electronGlobalShortcut: DictationGlobalShortcut
+  private readonly fileTranscriptionManager: Pick<FileTranscriptionManager, 'transcribe'>
   private readonly getMainWindow: () => BrowserWindow | null
   private readonly getUserDataPath: () => string
   private readonly historyStore: DictationHistoryStore
@@ -91,6 +100,7 @@ export class DictationManager {
   private readonly sherpaOnnxRuntime: SherpaOnnxRuntime
   private readonly shortcut = new ModifierHoldShortcut()
   private readonly toggleShortcut = new ModifierToggleShortcut()
+  private readonly pickedTranscriptionAudioFilePaths = new Set<string>()
   private globalShortcutAccelerator: string | null = null
   private linuxShortcutAvailability: DictationShortcutAvailability = {
     mode: 'hold',
@@ -105,7 +115,9 @@ export class DictationManager {
     backend,
     browserWindows = BrowserWindow,
     debounceMs = MODIFIER_HOLD_DEBOUNCE_MS,
+    electronDialog = dialog,
     electronGlobalShortcut = globalShortcut,
+    fileTranscriptionManager,
     getAppPath = () => process.cwd(),
     getMainWindow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0],
     getResourcesPath = () => process.cwd(),
@@ -119,6 +131,7 @@ export class DictationManager {
   }: DictationManagerOptions = {}) {
     this.browserWindows = browserWindows
     this.debounceMs = debounceMs
+    this.electronDialog = electronDialog
     this.electronGlobalShortcut = electronGlobalShortcut
     this.getMainWindow = getMainWindow
     this.getUserDataPath = getUserDataPath
@@ -152,6 +165,13 @@ export class DictationManager {
     })
 
     const resolvedBackend = backend ?? this.createPlatformBackend()
+    this.fileTranscriptionManager =
+      fileTranscriptionManager ??
+      new FileTranscriptionManager({
+        backend: resolvedBackend,
+        getUserDataPath,
+        platform
+      })
     this.controller = new DictationController({
       backend: resolvedBackend,
       emitSnapshot: (snapshot) => this.broadcastSnapshot(snapshot),
@@ -228,6 +248,13 @@ export class DictationManager {
       DICTATION_CHANNELS.insertExternalText,
       (_, request: DictationExternalInsertRequest) =>
         insertTextIntoActiveApplication(request.text, { nativeRuntime: this.nativeRuntime })
+    )
+    ipcMain.handle(DICTATION_CHANNELS.pickTranscriptionAudioFile, () =>
+      this.pickTranscriptionAudioFile()
+    )
+    ipcMain.handle(
+      DICTATION_CHANNELS.transcribeAudioFile,
+      (_, request: DictationFileTranscriptionRequest) => this.transcribeAudioFile(request)
     )
     ipcMain.handle(DICTATION_CHANNELS.listHistory, (_, request) =>
       this.historyStore.listHistory(request)
@@ -519,6 +546,54 @@ export class DictationManager {
         transcriptId: request.transcriptId
       })
     }
+  }
+
+  private async pickTranscriptionAudioFile(): Promise<DictationFilePickResult> {
+    const options: OpenDialogOptions = {
+      buttonLabel: 'Transcribe',
+      filters: [
+        {
+          extensions: ['m4a', 'aac', 'mp3', 'mp4', 'mov', 'wav'],
+          name: 'Audio files'
+        }
+      ],
+      properties: ['openFile']
+    }
+    const targetWindow = this.getMainProcessTargetWindow()
+    const result = targetWindow
+      ? await this.electronDialog.showOpenDialog(targetWindow, options)
+      : await this.electronDialog.showOpenDialog(options)
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return {
+        canceled: true
+      }
+    }
+
+    const filePath = result.filePaths[0]
+    this.pickedTranscriptionAudioFilePaths.add(filePath)
+
+    return {
+      canceled: false,
+      fileName: basename(filePath),
+      filePath
+    }
+  }
+
+  private async transcribeAudioFile({
+    filePath
+  }: DictationFileTranscriptionRequest): Promise<DictationFileTranscriptionResult> {
+    if (!this.pickedTranscriptionAudioFilePaths.has(filePath)) {
+      return {
+        fileName: basename(filePath),
+        filePath,
+        ok: false,
+        reason: 'Choose an audio file from Pixel before transcribing it.'
+      }
+    }
+
+    this.pickedTranscriptionAudioFilePaths.delete(filePath)
+    return this.fileTranscriptionManager.transcribe({ filePath })
   }
 
   private async completeCapture(result: DictationCaptureResult): Promise<DictationSnapshot> {

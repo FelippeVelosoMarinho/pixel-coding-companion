@@ -7,6 +7,7 @@ export const DICTATION_CHANNELS = {
   getMicrophonePermission: 'dictation:get-microphone-permission',
   installModel: 'dictation:install-model',
   insertExternalText: 'dictation:insert-external-text',
+  pickTranscriptionAudioFile: 'dictation:pick-transcription-audio-file',
   listHistory: 'dictation:list-history',
   loadStats: 'dictation:load-stats',
   insertTranscript: 'dictation:insert-transcript',
@@ -20,6 +21,7 @@ export const DICTATION_CHANNELS = {
   setOverlayExpanded: 'dictation:set-overlay-expanded',
   state: 'dictation:state',
   testTranscription: 'dictation:test-transcription',
+  transcribeAudioFile: 'dictation:transcribe-audio-file',
   toggleRecording: 'dictation:toggle-recording',
   updateSettings: 'dictation:update-settings'
 } as const
@@ -251,6 +253,34 @@ export type DictationExternalInsertResult = {
   target: Extract<DictationInsertTarget, 'clipboard' | 'system_text'>
 }
 
+export type DictationFilePickResult =
+  | {
+      canceled: true
+    }
+  | {
+      canceled: false
+      fileName: string
+      filePath: string
+    }
+
+export type DictationFileTranscriptionRequest = {
+  filePath: string
+}
+
+export type DictationFileTranscriptionResult =
+  | {
+      fileName: string
+      filePath: string
+      ok: true
+      transcript: DictationTranscript
+    }
+  | {
+      fileName?: string
+      filePath?: string
+      ok: false
+      reason: string
+    }
+
 export type DictationOverlayMoveRequest = {
   deltaX: number
   deltaY: number
@@ -288,6 +318,7 @@ export type DictationApi = {
   insertExternalText: (
     request: DictationExternalInsertRequest
   ) => Promise<DictationExternalInsertResult>
+  pickTranscriptionAudioFile: () => Promise<DictationFilePickResult>
   listHistory: (request?: DictationHistoryListRequest) => Promise<DictationHistoryListResult>
   loadStats: () => Promise<DictationStatsSnapshot>
   loadSnapshot: () => Promise<DictationSnapshot>
@@ -303,6 +334,9 @@ export type DictationApi = {
   requestMicrophonePermission: () => Promise<DictationMicrophonePermissionSnapshot>
   setOverlayExpanded: (expanded: boolean) => void
   testTranscription: () => Promise<DictationSnapshot>
+  transcribeAudioFile: (
+    request: DictationFileTranscriptionRequest
+  ) => Promise<DictationFileTranscriptionResult>
   toggleRecording: () => Promise<DictationSnapshot>
   updateSettings: (settings: DictationSettings) => Promise<DictationSnapshot>
 }

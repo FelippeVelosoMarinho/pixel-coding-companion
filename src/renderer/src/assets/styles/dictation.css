@@ -330,7 +330,8 @@
 
 .dictation-config__pill--ready,
 .dictation-config__pill--installed,
-.dictation-config__pill--granted {
+.dictation-config__pill--granted,
+.dictation-config__pill--done {
   color: #34d399;
 }
 
@@ -338,7 +339,8 @@
 .dictation-config__pill--checking,
 .dictation-config__pill--installing,
 .dictation-config__pill--not-determined,
-.dictation-config__pill--runtime_missing {
+.dictation-config__pill--runtime_missing,
+.dictation-config__pill--transcribing {
   color: #f7d56f;
 }
 
@@ -346,7 +348,8 @@
 .dictation-config__pill--denied,
 .dictation-config__pill--restricted,
 .dictation-config__pill--unknown,
-.dictation-config__pill--unsupported {
+.dictation-config__pill--unsupported,
+.dictation-config__pill--error {
   color: #ef5b5b;
 }
 
@@ -395,6 +398,28 @@
 }
 
 .dictation-config__select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--active-project-color) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.dictation-file-transcript {
+  width: 100%;
+  min-width: 0;
+  min-height: 140px;
+  max-height: 300px;
+  resize: vertical;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 10px;
+  background: rgba(8, 12, 20, 0.72);
+  color: var(--ev-c-text-1);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.dictation-file-transcript:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--active-project-color) 55%, transparent);
   outline-offset: 2px;
 }

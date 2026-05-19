@@ -17,8 +17,11 @@ import {
   DICTATION_CHANNELS,
   type DictationExternalInsertRequest,
   type DictationExternalInsertResult,
+  type DictationFileTranscriptionRequest,
+  type DictationFileTranscriptionResult,
   type DictationCaptureCommand,
   type DictationCaptureResult,
+  type DictationFilePickResult,
   type DictationHistoryDeleteRequest,
   type DictationHistoryListRequest,
   type DictationHistoryListResult,
@@ -123,6 +126,8 @@ const api: CompanionApi = {
       request: DictationExternalInsertRequest
     ): Promise<DictationExternalInsertResult> =>
       ipcRenderer.invoke(DICTATION_CHANNELS.insertExternalText, request),
+    pickTranscriptionAudioFile: (): Promise<DictationFilePickResult> =>
+      ipcRenderer.invoke(DICTATION_CHANNELS.pickTranscriptionAudioFile),
     listHistory: (request?: DictationHistoryListRequest): Promise<DictationHistoryListResult> =>
       ipcRenderer.invoke(DICTATION_CHANNELS.listHistory, request),
     loadStats: (): Promise<DictationStatsSnapshot> =>
@@ -174,6 +179,10 @@ const api: CompanionApi = {
     },
     testTranscription: (): Promise<DictationSnapshot> =>
       ipcRenderer.invoke(DICTATION_CHANNELS.testTranscription),
+    transcribeAudioFile: (
+      request: DictationFileTranscriptionRequest
+    ): Promise<DictationFileTranscriptionResult> =>
+      ipcRenderer.invoke(DICTATION_CHANNELS.transcribeAudioFile, request),
     toggleRecording: (): Promise<DictationSnapshot> =>
       ipcRenderer.invoke(DICTATION_CHANNELS.toggleRecording),
     updateSettings: (settings: DictationSettings): Promise<DictationSnapshot> =>
