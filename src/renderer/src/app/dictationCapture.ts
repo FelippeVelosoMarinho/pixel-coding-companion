@@ -8,6 +8,7 @@ type AudioContextWindow = Window &
 const MIN_CAPTURE_SECONDS = 0.3
 const SILENCE_PEAK_THRESHOLD = 0.0001
 const SILENCE_RMS_THRESHOLD = 0.00001
+export const DICTATION_CAPTURE_SAMPLE_RATE = 16_000
 
 export type DictationAudioInputDevice = {
   deviceId: string
@@ -156,10 +157,7 @@ function startMediaRecorderCapture(stream: MediaStream): WavCapture {
           assertEnoughAudio(level.sampleCount, audioBuffer.sampleRate)
           assertAudibleAudio(level, inputLabel)
 
-          return {
-            audioData: encodeWav([samples], audioBuffer.sampleRate),
-            sampleRate: audioBuffer.sampleRate
-          }
+          return encodeDictationWavForWhisper([samples], audioBuffer.sampleRate)
         } finally {
           await audioContext.close()
         }
@@ -199,10 +197,7 @@ async function startScriptProcessorCapture(stream: MediaStream): Promise<WavCapt
       assertEnoughAudio(level.sampleCount, sampleRate)
       assertAudibleAudio(level, inputLabel)
 
-      return {
-        audioData: encodeWav(chunks, sampleRate),
-        sampleRate
-      }
+      return encodeDictationWavForWhisper(chunks, sampleRate)
     }
   }
 }
@@ -336,6 +331,56 @@ function stopStream(stream: MediaStream): void {
   for (const track of stream.getTracks()) {
     track.stop()
   }
+}
+
+export function encodeDictationWavForWhisper(
+  chunks: Float32Array[],
+  inputSampleRate: number
+): { audioData: ArrayBuffer; sampleRate: number } {
+  const outputChunks =
+    inputSampleRate === DICTATION_CAPTURE_SAMPLE_RATE
+      ? chunks
+      : [resampleMonoPcm(flattenChunks(chunks), inputSampleRate, DICTATION_CAPTURE_SAMPLE_RATE)]
+
+  return {
+    audioData: encodeWav(outputChunks, DICTATION_CAPTURE_SAMPLE_RATE),
+    sampleRate: DICTATION_CAPTURE_SAMPLE_RATE
+  }
+}
+
+function flattenChunks(chunks: Float32Array[]): Float32Array {
+  const sampleCount = chunks.reduce((total, chunk) => total + chunk.length, 0)
+  const samples = new Float32Array(sampleCount)
+  let offset = 0
+
+  for (const chunk of chunks) {
+    samples.set(chunk, offset)
+    offset += chunk.length
+  }
+
+  return samples
+}
+
+function resampleMonoPcm(
+  samples: Float32Array,
+  inputSampleRate: number,
+  outputSampleRate: number
+): Float32Array {
+  if (samples.length === 0 || inputSampleRate === outputSampleRate) return samples
+
+  const outputLength = Math.max(1, Math.round((samples.length * outputSampleRate) / inputSampleRate))
+  const output = new Float32Array(outputLength)
+  const ratio = inputSampleRate / outputSampleRate
+
+  for (let outputIndex = 0; outputIndex < outputLength; outputIndex += 1) {
+    const inputPosition = outputIndex * ratio
+    const inputIndex = Math.floor(inputPosition)
+    const nextInputIndex = Math.min(inputIndex + 1, samples.length - 1)
+    const weight = inputPosition - inputIndex
+    output[outputIndex] = samples[inputIndex] * (1 - weight) + samples[nextInputIndex] * weight
+  }
+
+  return output
 }
 
 function encodeWav(chunks: Float32Array[], sampleRate: number): ArrayBuffer {

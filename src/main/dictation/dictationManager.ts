@@ -11,6 +11,7 @@ import type {
   DictationFileTranscriptionResult,
   DictationInsertRequest,
   DictationInsertionResult,
+  DictationModelSelection,
   DictationModelInstallSnapshot,
   DictationOverlayMoveRequest,
   DictationShortcutAvailability,
@@ -23,15 +24,18 @@ import {
   getDictationShortcutAccelerator,
   getDictationShortcutLabel,
   getDictationShortcutTriggerKey,
+  normalizeDictationModelSelection,
   matchesDictationShortcutInput,
   normalizeDictationShortcutInputKey,
   type DictationPresetShortcutId
 } from '../../shared/dictation'
 import { DictationController } from './dictationController'
 import {
+  LinuxDictationBackendRouter,
   MockDictationBackend,
   ParakeetCoreMlBackend,
   SherpaOnnxBackend,
+  WhisperVulkanBackend,
   type DictationBackend
 } from './dictationBackends'
 import { DictationHistoryStore } from './dictationHistoryStore'
@@ -50,6 +54,8 @@ import { NativeDictationRuntime } from './nativeDictationRuntime'
 import { ParakeetModelInstaller } from './parakeetModelInstaller'
 import { SherpaOnnxModelInstaller } from './sherpaOnnxModelInstaller'
 import { SherpaOnnxRuntime } from './sherpaOnnxRuntime'
+import { WhisperModelInstaller } from './whisperModelInstaller'
+import { WhisperRuntimeProcess } from './whisperRuntimeProcess'
 
 const MODIFIER_HOLD_DEBOUNCE_MS = 180
 const GLOBAL_SHORTCUT_RETRY_MS = 3000
@@ -80,6 +86,7 @@ type DictationManagerOptions = {
   overlayManager?: DictationOverlayManager
   platform?: NodeJS.Platform
   sherpaOnnxRuntime?: SherpaOnnxRuntime
+  whisperRuntimeProcess?: WhisperRuntimeProcess
 }
 
 export class DictationManager {
@@ -93,11 +100,13 @@ export class DictationManager {
   private readonly getUserDataPath: () => string
   private readonly historyStore: DictationHistoryStore
   private readonly globalShortcutMonitor: GlobalModifierShortcutMonitor
+  private readonly linuxParakeetModelInstaller: DictationModelInstaller | null = null
   private readonly modelInstaller: DictationModelInstaller
   private readonly nativeRuntime: NativeDictationRuntime
   private readonly overlayManager?: DictationOverlayManager
   private readonly platform: NodeJS.Platform
   private readonly sherpaOnnxRuntime: SherpaOnnxRuntime
+  private readonly whisperRuntimeProcess: WhisperRuntimeProcess
   private readonly shortcut = new ModifierHoldShortcut()
   private readonly toggleShortcut = new ModifierToggleShortcut()
   private readonly pickedTranscriptionAudioFilePaths = new Set<string>()
@@ -110,6 +119,7 @@ export class DictationManager {
   private hasReportedGlobalShortcutPermissionError = false
   private pendingStartTimer: NodeJS.Timeout | null = null
   private customShortcutToggleArmed = true
+  private currentDictationModelSelection: DictationModelSelection
 
   constructor({
     backend,
@@ -127,7 +137,8 @@ export class DictationManager {
     nativeRuntime,
     overlayManager,
     platform = process.platform,
-    sherpaOnnxRuntime
+    sherpaOnnxRuntime,
+    whisperRuntimeProcess
   }: DictationManagerOptions = {}) {
     this.browserWindows = browserWindows
     this.debounceMs = debounceMs
@@ -138,6 +149,7 @@ export class DictationManager {
     this.historyStore = historyStore ?? new DictationHistoryStore({ getUserDataPath })
     this.overlayManager = overlayManager
     this.platform = platform
+    this.currentDictationModelSelection = normalizeDictationModelSelection(undefined, platform)
     if (platform === 'linux') {
       this.linuxShortcutAvailability = {
         mode: 'toggle',
@@ -151,6 +163,13 @@ export class DictationManager {
         onChange: () => this.broadcastSnapshot(this.controller.getSnapshot()),
         platform
       })
+    this.linuxParakeetModelInstaller =
+      platform === 'linux'
+        ? new SherpaOnnxModelInstaller({
+            getUserDataPath,
+            onChange: () => this.broadcastSnapshot(this.controller.getSnapshot())
+          })
+        : null
     this.nativeRuntime =
       nativeRuntime ??
       new NativeDictationRuntime({
@@ -158,6 +177,12 @@ export class DictationManager {
         getResourcesPath
       })
     this.sherpaOnnxRuntime = sherpaOnnxRuntime ?? new SherpaOnnxRuntime()
+    this.whisperRuntimeProcess =
+      whisperRuntimeProcess ??
+      new WhisperRuntimeProcess({
+        getAppPath,
+        getResourcesPath
+      })
     this.globalShortcutMonitor = new GlobalModifierShortcutMonitor({
       nativeRuntime: this.nativeRuntime,
       onEvent: (event) => this.handleShortcutEvent(event),
@@ -175,7 +200,7 @@ export class DictationManager {
     this.controller = new DictationController({
       backend: resolvedBackend,
       emitSnapshot: (snapshot) => this.broadcastSnapshot(snapshot),
-      getModelSnapshot: () => this.modelInstaller.getSnapshot(),
+      getModelSnapshot: () => this.getActiveModelInstaller().getSnapshot(),
       getShortcutAvailability: () => this.getShortcutAvailability(),
       recordTranscript: async (request) => {
         await this.historyStore.recordTranscript(request)
@@ -239,7 +264,7 @@ export class DictationManager {
       getMicrophonePermissionSnapshot()
     )
     ipcMain.handle(DICTATION_CHANNELS.installModel, async () => {
-      await this.modelInstaller.install()
+      await this.getActiveModelInstaller().install()
       const snapshot = this.controller.getSnapshot()
       this.broadcastSnapshot(snapshot)
       return snapshot
@@ -262,6 +287,10 @@ export class DictationManager {
     ipcMain.handle(DICTATION_CHANNELS.loadStats, () => this.historyStore.getStats())
     ipcMain.handle(DICTATION_CHANNELS.loadSnapshot, () => this.controller.getSnapshot())
     ipcMain.handle(DICTATION_CHANNELS.updateSettings, async (_, settings: DictationSettings) => {
+      this.currentDictationModelSelection = normalizeDictationModelSelection(
+        settings.modelSelection,
+        this.platform
+      )
       const snapshot = this.controller.updateSettings(settings)
       this.resetShortcutState()
       this.syncGlobalShortcut()
@@ -631,10 +660,22 @@ export class DictationManager {
 
   private createPlatformBackend(): DictationBackend {
     if (this.platform === 'linux') {
-      return new SherpaOnnxBackend({
-        getModelSnapshot: () => this.modelInstaller.getSnapshot(),
+      const parakeetBackend = new SherpaOnnxBackend({
+        getModelSnapshot: () =>
+          (this.linuxParakeetModelInstaller ?? this.modelInstaller).getSnapshot(),
         platform: this.platform,
         runtime: this.sherpaOnnxRuntime
+      })
+      const whisperBackend = new WhisperVulkanBackend({
+        getModelSnapshot: () => this.modelInstaller.getSnapshot(),
+        platform: this.platform,
+        runtime: this.whisperRuntimeProcess
+      })
+
+      return new LinuxDictationBackendRouter({
+        parakeetBackend,
+        platform: this.platform,
+        whisperBackend
       })
     }
 
@@ -647,6 +688,14 @@ export class DictationManager {
     }
 
     return new MockDictationBackend()
+  }
+
+  private getActiveModelInstaller(): DictationModelInstaller {
+    if (this.platform === 'linux' && this.currentDictationModelSelection === 'parakeet') {
+      return this.linuxParakeetModelInstaller ?? this.modelInstaller
+    }
+
+    return this.modelInstaller
   }
 
   private syncGlobalShortcut(): void {
@@ -749,7 +798,7 @@ function createModelInstaller({
   platform: NodeJS.Platform
 }): DictationModelInstaller {
   if (platform === 'linux') {
-    return new SherpaOnnxModelInstaller({
+    return new WhisperModelInstaller({
       getUserDataPath,
       onChange
     })

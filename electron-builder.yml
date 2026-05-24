@@ -18,6 +18,11 @@ asarUnpack:
   - node_modules/sherpa-onnx-node/**
   - node_modules/sherpa-onnx-linux-x64/**
   - node_modules/sherpa-onnx-linux-arm64/**
+  - node_modules/@fugood/whisper.node/**
+  - node_modules/@fugood/node-whisper-linux-x64/**
+  - node_modules/@fugood/node-whisper-linux-x64-vulkan/**
+  - node_modules/@fugood/node-whisper-linux-arm64/**
+  - node_modules/@fugood/node-whisper-linux-arm64-vulkan/**
   - scripts/**
 win:
   icon: build/icon.ico

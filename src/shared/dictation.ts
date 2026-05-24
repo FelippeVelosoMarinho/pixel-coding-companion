@@ -38,7 +38,46 @@ export const SHERPA_ONNX_PARAKEET_MODEL_URL =
 
 export const SHERPA_ONNX_PARAKEET_MODEL_DOWNLOAD_SIZE_LABEL = '~350 MB'
 
-export type DictationBackendId = 'macos-parakeet-coreml' | 'onnx-sherpa' | 'mock'
+export const LINUX_WHISPER_VULKAN_BACKEND_ID = 'linux-whisper-vulkan'
+
+export const WHISPER_MEDIUM_MODEL_ID = 'medium'
+
+export const WHISPER_MEDIUM_MODEL_NAME = 'Whisper Medium'
+
+export const WHISPER_MEDIUM_MODEL_FILENAME = 'whisper-medium-q4_1.bin'
+
+export const WHISPER_MEDIUM_MODEL_URL = 'https://blob.handy.computer/whisper-medium-q4_1.bin'
+
+export const WHISPER_MEDIUM_MODEL_SHA256 =
+  '79283fc1f9fe12ca3248543fbd54b73292164d8df5a16e095e2bceeaaabddf57'
+
+export const WHISPER_MEDIUM_MODEL_DOWNLOAD_SIZE_LABEL = '~469 MB'
+
+export type DictationBackendId =
+  | 'macos-parakeet-coreml'
+  | 'onnx-sherpa'
+  | typeof LINUX_WHISPER_VULKAN_BACKEND_ID
+  | 'mock'
+
+export type DictationModelSelection = 'whisper-medium' | 'parakeet'
+
+export type DictationAcceleratorSelection = 'gpu' | 'cpu'
+
+export const DICTATION_MODEL_SELECTION_OPTIONS: Array<{
+  id: DictationModelSelection
+  label: string
+}> = [
+  { id: 'whisper-medium', label: WHISPER_MEDIUM_MODEL_NAME },
+  { id: 'parakeet', label: 'Parakeet' }
+]
+
+export const DICTATION_ACCELERATOR_SELECTION_OPTIONS: Array<{
+  id: DictationAcceleratorSelection
+  label: string
+}> = [
+  { id: 'gpu', label: 'GPU' },
+  { id: 'cpu', label: 'CPU' }
+]
 
 export type DictationState = 'idle' | 'recording' | 'transcribing' | 'inserting' | 'error'
 
@@ -99,6 +138,7 @@ export type DictationBackendStatus =
       available: true
       id: DictationBackendId
       label: string
+      message?: string
       ready: true
       status: 'ready'
     }
@@ -120,11 +160,13 @@ export type DictationBackendStatus =
     }
 
 export type DictationSettings = {
+  acceleratorSelection?: DictationAcceleratorSelection
   customShortcutAccelerator?: string
   enabled: boolean
   keepAudioHistory: boolean
   keepLastAudioSample: boolean
   keepTranscriptHistory: boolean
+  modelSelection?: DictationModelSelection
   overlayEnabled: boolean
   recordingMode: DictationRecordingMode
   shortcutId: DictationShortcutId
@@ -349,6 +391,72 @@ export function isDictationRecordingMode(value: unknown): value is DictationReco
   return value === 'hold' || value === 'toggle'
 }
 
+export function isDictationModelSelection(value: unknown): value is DictationModelSelection {
+  return value === 'whisper-medium' || value === 'parakeet'
+}
+
+export function isDictationAcceleratorSelection(
+  value: unknown
+): value is DictationAcceleratorSelection {
+  return value === 'gpu' || value === 'cpu'
+}
+
+function getCurrentDictationPlatform(): NodeJS.Platform {
+  const platform = (globalThis as { process?: { platform?: unknown } }).process?.platform
+
+  if (
+    platform === 'aix' ||
+    platform === 'android' ||
+    platform === 'darwin' ||
+    platform === 'freebsd' ||
+    platform === 'haiku' ||
+    platform === 'linux' ||
+    platform === 'openbsd' ||
+    platform === 'sunos' ||
+    platform === 'win32' ||
+    platform === 'cygwin' ||
+    platform === 'netbsd'
+  ) {
+    return platform
+  }
+
+  return 'linux'
+}
+
+export function getDefaultDictationModelSelection(
+  platform: NodeJS.Platform = getCurrentDictationPlatform()
+): DictationModelSelection {
+  return platform === 'linux' ? 'whisper-medium' : 'parakeet'
+}
+
+export function getDefaultDictationAcceleratorSelection(
+  modelSelection: DictationModelSelection = getDefaultDictationModelSelection(),
+  platform: NodeJS.Platform = getCurrentDictationPlatform()
+): DictationAcceleratorSelection {
+  if (modelSelection === 'parakeet') return 'cpu'
+
+  return platform === 'linux' ? 'gpu' : 'cpu'
+}
+
+export function normalizeDictationModelSelection(
+  value: unknown,
+  platform: NodeJS.Platform = getCurrentDictationPlatform()
+): DictationModelSelection {
+  return isDictationModelSelection(value) ? value : getDefaultDictationModelSelection(platform)
+}
+
+export function normalizeDictationAcceleratorSelection(
+  value: unknown,
+  modelSelection: DictationModelSelection,
+  platform: NodeJS.Platform = getCurrentDictationPlatform()
+): DictationAcceleratorSelection {
+  if (modelSelection === 'parakeet') return 'cpu'
+
+  return isDictationAcceleratorSelection(value)
+    ? value
+    : getDefaultDictationAcceleratorSelection(modelSelection, platform)
+}
+
 export function getDictationShortcutOption(id: DictationShortcutId): DictationShortcutOption {
   if (id === 'custom') return DICTATION_SHORTCUT_OPTIONS[0]
 
@@ -383,7 +491,7 @@ const DEFAULT_LINUX_CUSTOM_LABEL = 'Ctrl+Alt+Space'
 
 export function resolveDictationShortcut(
   settings: DictationShortcutSettings,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = getCurrentDictationPlatform()
 ): ResolvedDictationShortcut {
   if (settings.shortcutId === 'custom') {
     const normalizedCustom = normalizeDictationShortcutAccelerator(
@@ -413,14 +521,14 @@ export function resolveDictationShortcut(
 
 export function getDictationShortcutAccelerator(
   settings: DictationShortcutSettings,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = getCurrentDictationPlatform()
 ): string {
   return resolveDictationShortcut(settings, platform).accelerator
 }
 
 export function getDictationShortcutLabel(
   id: DictationShortcutId,
-  platform: NodeJS.Platform = process.platform,
+  platform: NodeJS.Platform = getCurrentDictationPlatform(),
   customShortcutAccelerator = ''
 ): string {
   return resolveDictationShortcut({ customShortcutAccelerator, shortcutId: id }, platform).label
@@ -472,7 +580,7 @@ function matchesDictationShortcutAccelerator(
 
 export function getDictationShortcutTriggerKey(
   settings: DictationShortcutSettings,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = getCurrentDictationPlatform()
 ): string {
   const parts = getDictationShortcutAccelerator(settings, platform).split('+')
   return parts[parts.length - 1] ?? ''

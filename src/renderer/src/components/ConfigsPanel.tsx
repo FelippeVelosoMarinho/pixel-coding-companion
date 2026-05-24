@@ -27,7 +27,7 @@ type ConfigsPanelProps = {
   terminalThemeId: TerminalThemeId
   onChangeCodeEditorSettings: (settings: WorkspaceCodeEditorSettings) => void
   onChangeFeatureSettings: (featureSettings: WorkspaceFeatureSettings) => void
-  onInstallParakeet: () => void
+  onInstallModel: () => void
   onOpenMicrophoneSettings: () => void
   onRefreshAudioInputs: () => void
   onRequestMicrophonePermission: () => Promise<DictationMicrophonePermissionSnapshot>
@@ -47,7 +47,7 @@ export function ConfigsPanel({
   terminalThemeId,
   onChangeCodeEditorSettings,
   onChangeFeatureSettings,
-  onInstallParakeet,
+  onInstallModel,
   onOpenMicrophoneSettings,
   onRefreshAudioInputs,
   onRequestMicrophonePermission,
@@ -178,7 +178,7 @@ export function ConfigsPanel({
           title="Audio"
           description="Local dictation, shortcuts, microphone, and overlay behavior."
           onChangeFeatureSettings={onChangeFeatureSettings}
-          onInstallParakeet={onInstallParakeet}
+          onInstallModel={onInstallModel}
           onOpenMicrophoneSettings={onOpenMicrophoneSettings}
           onRefreshAudioInputs={onRefreshAudioInputs}
           onRequestMicrophonePermission={onRequestMicrophonePermission}

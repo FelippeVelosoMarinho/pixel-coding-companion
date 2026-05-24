@@ -1,9 +1,17 @@
 import {
+  getDefaultDictationAcceleratorSelection,
+  getDefaultDictationModelSelection,
   isDictationRecordingMode,
   isDictationShortcutId,
+  normalizeDictationAcceleratorSelection,
+  normalizeDictationModelSelection,
   normalizeDictationShortcutAccelerator
 } from '../../../shared/dictation'
 import type { WorkspaceFeatureSettings } from '../../../shared/workspace'
+import { getRendererPlatform } from './runtimePlatform'
+
+const RENDERER_PLATFORM = getRendererPlatform()
+const DEFAULT_LOCAL_TRANSCRIBER_MODEL = getDefaultDictationModelSelection(RENDERER_PLATFORM)
 
 export const DEFAULT_WORKSPACE_FEATURE_SETTINGS: WorkspaceFeatureSettings = {
   dictationOverlayEnabled: false,
@@ -11,8 +19,13 @@ export const DEFAULT_WORKSPACE_FEATURE_SETTINGS: WorkspaceFeatureSettings = {
   keepDictationTranscriptHistory: true,
   keepLastDictationAudioSample: false,
   localTranscriberAudioInputDeviceId: null,
+  localTranscriberAccelerator: getDefaultDictationAcceleratorSelection(
+    DEFAULT_LOCAL_TRANSCRIBER_MODEL,
+    RENDERER_PLATFORM
+  ),
   localTranscriberCustomShortcutAccelerator: '',
   localTranscriberEnabled: false,
+  localTranscriberModel: DEFAULT_LOCAL_TRANSCRIBER_MODEL,
   localTranscriberRecordingMode: 'hold',
   localTranscriberShortcut: 'control-option-hold',
   playSoundsUponFinishing: false
@@ -24,6 +37,10 @@ export function normalizeWorkspaceFeatureSettings(value: unknown): WorkspaceFeat
   }
 
   const settings = value as Partial<Record<keyof WorkspaceFeatureSettings, unknown>>
+  const localTranscriberModel = normalizeDictationModelSelection(
+    settings.localTranscriberModel,
+    RENDERER_PLATFORM
+  )
 
   return {
     dictationOverlayEnabled:
@@ -46,6 +63,11 @@ export function normalizeWorkspaceFeatureSettings(value: unknown): WorkspaceFeat
       typeof settings.localTranscriberAudioInputDeviceId === 'string'
         ? settings.localTranscriberAudioInputDeviceId
         : DEFAULT_WORKSPACE_FEATURE_SETTINGS.localTranscriberAudioInputDeviceId,
+    localTranscriberAccelerator: normalizeDictationAcceleratorSelection(
+      settings.localTranscriberAccelerator,
+      localTranscriberModel,
+      RENDERER_PLATFORM
+    ),
     localTranscriberCustomShortcutAccelerator: normalizeDictationShortcutAccelerator(
       settings.localTranscriberCustomShortcutAccelerator
     ),
@@ -53,6 +75,7 @@ export function normalizeWorkspaceFeatureSettings(value: unknown): WorkspaceFeat
       typeof settings.localTranscriberEnabled === 'boolean'
         ? settings.localTranscriberEnabled
         : DEFAULT_WORKSPACE_FEATURE_SETTINGS.localTranscriberEnabled,
+    localTranscriberModel,
     localTranscriberRecordingMode: isDictationRecordingMode(settings.localTranscriberRecordingMode)
       ? settings.localTranscriberRecordingMode
       : DEFAULT_WORKSPACE_FEATURE_SETTINGS.localTranscriberRecordingMode,

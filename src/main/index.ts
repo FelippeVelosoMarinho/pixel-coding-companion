@@ -13,6 +13,7 @@ import { registerSystemIpc } from './ipc/registerSystemIpc'
 import { registerTerminalIpc } from './ipc/registerTerminalIpc'
 import { registerVaultIpc } from './ipc/registerVaultIpc'
 import { registerWorkspaceIpc } from './ipc/registerWorkspaceIpc'
+import { configureLinuxGraphicsMode } from './linuxGraphicsMode'
 import { isSafeExternalUrl } from './openTarget'
 import { CodexContextTelemetryService } from './terminal/codexContextTelemetry'
 import { getResolvedShellEnvironment } from './terminal/shellEnvironment'
@@ -74,6 +75,8 @@ const dictationManager = new DictationManager({
   getUserDataPath: () => app.getPath('userData'),
   overlayManager: dictationOverlayManager
 })
+
+const linuxGpuAccelerationDisabled = configureLinuxGraphicsMode({ app })
 
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal')
@@ -211,6 +214,10 @@ if (!hasSingleInstanceLock) {
   // initialization and is ready to create browser windows.
   // Some APIs can only be used after this event occurs.
   app.whenReady().then(() => {
+    if (linuxGpuAccelerationDisabled) {
+      console.info('[Pixel] GPU feature status:', app.getGPUFeatureStatus())
+    }
+
     // Set app user model id for windows
     electronApp.setAppUserModelId(APP_ID)
     app.setAboutPanelOptions({

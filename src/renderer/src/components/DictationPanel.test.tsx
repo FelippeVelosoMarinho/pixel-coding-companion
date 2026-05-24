@@ -16,8 +16,10 @@ const featureSettings: WorkspaceFeatureSettings = {
   keepDictationTranscriptHistory: true,
   keepLastDictationAudioSample: false,
   localTranscriberAudioInputDeviceId: null,
+  localTranscriberAccelerator: 'gpu',
   localTranscriberCustomShortcutAccelerator: '',
   localTranscriberEnabled: false,
+  localTranscriberModel: 'whisper-medium',
   localTranscriberRecordingMode: 'hold',
   localTranscriberShortcut: 'control-option-hold',
   playSoundsUponFinishing: false
@@ -77,7 +79,7 @@ function renderDictationPanel(
       featureSettings={featureSettings}
       microphonePermission={{ canPrompt: false, status: 'granted' }}
       onChangeFeatureSettings={vi.fn()}
-      onInstallParakeet={vi.fn()}
+      onInstallModel={vi.fn()}
       onOpenMicrophoneSettings={vi.fn()}
       onRefreshAudioInputs={vi.fn()}
       onRequestMicrophonePermission={vi
@@ -101,7 +103,11 @@ describe('DictationPanel', () => {
     )
     expect(screen.getByRole('combobox', { name: 'Dictation microphone' })).toBeInTheDocument()
     expect(screen.getByText('Allowed')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Download Parakeet (~461 MB)' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Download Whisper Medium (~461 MB)' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Dictation model' })).toHaveValue('whisper-medium')
+    expect(screen.getByRole('combobox', { name: 'Dictation accelerator' })).toHaveValue('gpu')
   })
 
   it('updates the local transcriber preference', () => {
@@ -273,18 +279,23 @@ describe('DictationPanel', () => {
     })
   })
 
-  it('starts the Parakeet install inside Pixel', () => {
-    const onInstallParakeet = vi.fn()
+  it('starts the selected model install inside Pixel', () => {
+    const onInstallModel = vi.fn()
 
-    renderDictationPanel({ onInstallParakeet })
+    renderDictationPanel({ onInstallModel })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download Parakeet (~461 MB)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Download Whisper Medium (~461 MB)' }))
 
-    expect(onInstallParakeet).toHaveBeenCalledOnce()
+    expect(onInstallModel).toHaveBeenCalledOnce()
   })
 
   it('uses ONNX model copy for the Linux backend', () => {
     renderDictationPanel({
+      featureSettings: {
+        ...featureSettings,
+        localTranscriberAccelerator: 'cpu',
+        localTranscriberModel: 'parakeet'
+      },
       dictationSnapshot: {
         ...dictationSnapshot,
         backend: {
@@ -377,11 +388,46 @@ describe('DictationPanel', () => {
       }
     })
 
-    expect(screen.getByRole('progressbar', { name: 'Parakeet download progress' })).toHaveAttribute(
-      'aria-valuenow',
-      '50'
-    )
+    expect(
+      screen.getByRole('progressbar', { name: 'Whisper Medium download progress' })
+    ).toHaveAttribute('aria-valuenow', '50')
     expect(screen.getByText('Encoder.mlmodelc/weights/weight.bin')).toBeInTheDocument()
+  })
+
+  it('enables GPU selection for Whisper Medium', () => {
+    renderDictationPanel()
+
+    const acceleratorSelect = screen.getByRole('combobox', { name: 'Dictation accelerator' })
+
+    expect(acceleratorSelect).toHaveValue('gpu')
+    expect(screen.getByRole('option', { name: 'GPU' })).not.toBeDisabled()
+  })
+
+  it('forces CPU and disables GPU selection for Parakeet', () => {
+    const onChangeFeatureSettings = vi.fn()
+
+    renderDictationPanel({
+      featureSettings: {
+        ...featureSettings,
+        localTranscriberAccelerator: 'cpu',
+        localTranscriberModel: 'parakeet'
+      },
+      onChangeFeatureSettings
+    })
+
+    expect(screen.getByRole('combobox', { name: 'Dictation accelerator' })).toHaveValue('cpu')
+    expect(screen.getByRole('option', { name: 'GPU' })).toBeDisabled()
+    expect(screen.getByText('GPU is available only for Whisper Medium.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Dictation model' }), {
+      target: { value: 'whisper-medium' }
+    })
+
+    expect(onChangeFeatureSettings).toHaveBeenCalledWith({
+      ...featureSettings,
+      localTranscriberAccelerator: 'cpu',
+      localTranscriberModel: 'whisper-medium'
+    })
   })
 
   it('runs the dictation test when enabled and ready', () => {

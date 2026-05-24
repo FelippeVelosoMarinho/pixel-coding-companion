@@ -17,8 +17,10 @@ describe('workspaceFeatureSettings', () => {
         keepDictationTranscriptHistory: false,
         keepLastDictationAudioSample: true,
         localTranscriberAudioInputDeviceId: 'mic-1',
+        localTranscriberAccelerator: 'cpu',
         localTranscriberCustomShortcutAccelerator: 'ctrl + alt + d',
         localTranscriberEnabled: true,
+        localTranscriberModel: 'parakeet',
         localTranscriberRecordingMode: 'toggle',
         localTranscriberShortcut: 'custom',
         playSoundsUponFinishing: true
@@ -29,8 +31,10 @@ describe('workspaceFeatureSettings', () => {
       keepDictationTranscriptHistory: false,
       keepLastDictationAudioSample: true,
       localTranscriberAudioInputDeviceId: 'mic-1',
+      localTranscriberAccelerator: 'cpu',
       localTranscriberCustomShortcutAccelerator: 'CommandOrControl+Alt+D',
       localTranscriberEnabled: true,
+      localTranscriberModel: 'parakeet',
       localTranscriberRecordingMode: 'toggle',
       localTranscriberShortcut: 'custom',
       playSoundsUponFinishing: true
@@ -45,8 +49,10 @@ describe('workspaceFeatureSettings', () => {
         keepDictationTranscriptHistory: 'yes',
         keepLastDictationAudioSample: 'yes',
         localTranscriberAudioInputDeviceId: 42,
+        localTranscriberAccelerator: 'rocket',
         localTranscriberCustomShortcutAccelerator: 'D',
         localTranscriberEnabled: 'yes',
+        localTranscriberModel: 'banana',
         localTranscriberRecordingMode: 'press',
         localTranscriberShortcut: 'fn',
         playSoundsUponFinishing: 'yes'
@@ -57,11 +63,26 @@ describe('workspaceFeatureSettings', () => {
       keepDictationTranscriptHistory: true,
       keepLastDictationAudioSample: false,
       localTranscriberAudioInputDeviceId: null,
+      localTranscriberAccelerator: DEFAULT_WORKSPACE_FEATURE_SETTINGS.localTranscriberAccelerator,
       localTranscriberCustomShortcutAccelerator: '',
       localTranscriberEnabled: false,
+      localTranscriberModel: DEFAULT_WORKSPACE_FEATURE_SETTINGS.localTranscriberModel,
       localTranscriberRecordingMode: 'hold',
       localTranscriberShortcut: 'control-option-hold',
       playSoundsUponFinishing: false
+    })
+  })
+
+  it('normalizes Parakeet GPU to CPU', () => {
+    expect(
+      normalizeWorkspaceFeatureSettings({
+        ...DEFAULT_WORKSPACE_FEATURE_SETTINGS,
+        localTranscriberAccelerator: 'gpu',
+        localTranscriberModel: 'parakeet'
+      })
+    ).toMatchObject({
+      localTranscriberAccelerator: 'cpu',
+      localTranscriberModel: 'parakeet'
     })
   })
 })

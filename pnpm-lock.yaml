@@ -47,6 +47,9 @@ importers:
       '@electron-toolkit/utils':
         specifier: ^4.0.0
         version: 4.0.0(electron@39.8.9)
+      '@fugood/whisper.node':
+        specifier: 1.0.19
+        version: 1.0.19
       '@lezer/markdown':
         specifier: ^1.6.3
         version: 1.6.3
@@ -794,6 +797,75 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fugood/node-whisper-darwin-arm64@1.0.19':
+    resolution: {integrity: sha512-s4ydbq7LzdA/yYojNEKl3vhG1jTKcBaFZN30XbY8WYIECnb66RQgWcV8m/mU+Vy98nNaZ2e8SB/VVPDQVKYzwg==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@fugood/node-whisper-darwin-x64@1.0.19':
+    resolution: {integrity: sha512-hALbIvbFynmZMjxpCkUpwMe4OxAhU6X+0DrCXNxWt3TCTteCxcGtI0GWRB4dgOAWnMbQOVH1STt8D55hI/lkSg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@fugood/node-whisper-linux-arm64-cuda@1.0.19':
+    resolution: {integrity: sha512-ETV2vp4FodWD1J4ZM+FBRu63ZD0fG7s3+hPzNzHJ5rbbG5PLx8mugqlvPIkFIszsIBawEm578aurmfY4LZIBrQ==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@fugood/node-whisper-linux-arm64-vulkan@1.0.19':
+    resolution: {integrity: sha512-TXge2cyGSfJ0TlT/Q3UeO0/2OS9scnNYwo2I6315iFpNOy+c3KaopYAxwx/G14JM9F9ohaZuYU2Bb1ISS98ezA==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@fugood/node-whisper-linux-arm64@1.0.19':
+    resolution: {integrity: sha512-uCns4bpHft0HBGY/HRePrya2yGCz8rnz9R5iDWYjJaRbWXqGkZbVwAA1d8gjXg1VrBRVr+wW6ekOtt8zTVIWcQ==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@fugood/node-whisper-linux-x64-cuda@1.0.19':
+    resolution: {integrity: sha512-ZcmAufBXO8ARXBl1sdwOo4x5A9yzIULCvEsxgaH6nhFhCcc87tvuFJBgKEqiHOqyqG/eGSVuNzi33labyPB3Sw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@fugood/node-whisper-linux-x64-vulkan@1.0.19':
+    resolution: {integrity: sha512-xQAKwAKaxlUAxZAx48C+KV2zaPhoobLA0ID+zMn9aWPgjGcEdms0EFflz3fUbZ7A3SXm9TTgtb6eNc9Lu7O/og==}
+    cpu: [x64]
+    os: [linux]
+
+  '@fugood/node-whisper-linux-x64@1.0.19':
+    resolution: {integrity: sha512-Yot/HrTG6sKCkd71X4DDvPuGOlmPm4dKvVtIq43DOuUQ3JnCZyO78bHFaGu87wX9TKL93i2CIeH+1Gz34Vvxqw==}
+    cpu: [x64]
+    os: [linux]
+
+  '@fugood/node-whisper-win32-arm64-vulkan@1.0.19':
+    resolution: {integrity: sha512-NQHVvDaKB5DqAXOebxRIGnCHHhQT16IrlNuNvwFC/DRVte4TEaVxE41LTmF3MwVwyr7+p79OPPhsqDc2i/wyXA==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@fugood/node-whisper-win32-arm64@1.0.19':
+    resolution: {integrity: sha512-IQPNURLKTUQalTmZHm1B8RNaOi52SJZayFmChQqBYNyPiA85UT+XVUSONZfPmH0K+bjRIc+PnDVLBpGqMBMCqw==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@fugood/node-whisper-win32-x64-cuda@1.0.19':
+    resolution: {integrity: sha512-Hf2BD6kQx+do9zk1gH/9DS8TZ9jRaVPfIxh/OpTVbHZF9POFl/a++JAlj9qxLVBehgxSv3VWFoD4k0Tddd7K4A==}
+    cpu: [x64]
+    os: [win32]
+
+  '@fugood/node-whisper-win32-x64-vulkan@1.0.19':
+    resolution: {integrity: sha512-nwa6vPxBhfyJuFBFXnHb9CtCRY9VUZXBDaN9vBE4VySXNHB55VYwEwe70T3xrV62tSY7BsniQBMT8WAadmr68g==}
+    cpu: [x64]
+    os: [win32]
+
+  '@fugood/node-whisper-win32-x64@1.0.19':
+    resolution: {integrity: sha512-Lalra6+0LS3QqhfgWbHsk9p9QY2xDzOfFRNujFS+An5N6g+OO8cKLgKoPTNifWAtXmxs/LoGlscSxF/rBXFiSQ==}
+    cpu: [x64]
+    os: [win32]
+
+  '@fugood/whisper.node@1.0.19':
+    resolution: {integrity: sha512-1wnl/5xzuIeAW5+z3vGLixqwN3fFgOJGLgZWBC74fO0TjwJ+IN1Xz8DL/acg+BkYMCBkFFihLRWl8tUMiyUSsA==}
+    engines: {node: '>=16.0.0'}
 
   '@hono/node-server@1.19.14':
     resolution: {integrity: sha512-GwtvgtXxnWsucXvbQXkRgqksiH2Qed37H9xHZocE5sA3N8O8O8/8FA3uclQXxXVzc9XBZuEOMK7+r02FmSpHtw==}
@@ -2921,6 +2993,16 @@ packages:
     resolution: {integrity: sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==}
     engines: {node: '>=8'}
 
+  sherpa-onnx-darwin-arm64@1.13.2:
+    resolution: {integrity: sha512-sakY1+WH/Va/vhzwlhIKXaMr0ioKsJ55w785QH+VDFyUqq1+2InbmB3BgX5gyYKeuW40R0U0IW5c7wnMArhpdw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  sherpa-onnx-darwin-x64@1.13.2:
+    resolution: {integrity: sha512-VyiTiaU/QmBKh5ymEVefc86kMONyJxHaIKpAq0Cf60v/PGEfyfiFaWGGEJyysf8R8PXECB2YLv2wtKAomfcfcw==}
+    cpu: [x64]
+    os: [darwin]
+
   sherpa-onnx-linux-arm64@1.13.2:
     resolution: {integrity: sha512-IJNyd6ORcMpy1oR2ZXGNidRiPuIh5KWoOYSIOhW9UQ/BUIY43P6fq8Y3XcFj1xNjBtwke7keMW9DA7ZPYxlYoQ==}
     cpu: [arm64]
@@ -4049,6 +4131,61 @@ snapshots:
       levn: 0.4.1
 
   '@exodus/bytes@1.15.0': {}
+
+  '@fugood/node-whisper-darwin-arm64@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-darwin-x64@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-linux-arm64-cuda@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-linux-arm64-vulkan@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-linux-arm64@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-linux-x64-cuda@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-linux-x64-vulkan@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-linux-x64@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-win32-arm64-vulkan@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-win32-arm64@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-win32-x64-cuda@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-win32-x64-vulkan@1.0.19':
+    optional: true
+
+  '@fugood/node-whisper-win32-x64@1.0.19':
+    optional: true
+
+  '@fugood/whisper.node@1.0.19':
+    optionalDependencies:
+      '@fugood/node-whisper-darwin-arm64': 1.0.19
+      '@fugood/node-whisper-darwin-x64': 1.0.19
+      '@fugood/node-whisper-linux-arm64': 1.0.19
+      '@fugood/node-whisper-linux-arm64-cuda': 1.0.19
+      '@fugood/node-whisper-linux-arm64-vulkan': 1.0.19
+      '@fugood/node-whisper-linux-x64': 1.0.19
+      '@fugood/node-whisper-linux-x64-cuda': 1.0.19
+      '@fugood/node-whisper-linux-x64-vulkan': 1.0.19
+      '@fugood/node-whisper-win32-arm64': 1.0.19
+      '@fugood/node-whisper-win32-arm64-vulkan': 1.0.19
+      '@fugood/node-whisper-win32-x64': 1.0.19
+      '@fugood/node-whisper-win32-x64-cuda': 1.0.19
+      '@fugood/node-whisper-win32-x64-vulkan': 1.0.19
 
   '@hono/node-server@1.19.14(hono@4.12.15)':
     dependencies:
@@ -6571,6 +6708,12 @@ snapshots:
 
   shebang-regex@3.0.0: {}
 
+  sherpa-onnx-darwin-arm64@1.13.2:
+    optional: true
+
+  sherpa-onnx-darwin-x64@1.13.2:
+    optional: true
+
   sherpa-onnx-linux-arm64@1.13.2:
     optional: true
 
@@ -6579,6 +6722,8 @@ snapshots:
 
   sherpa-onnx-node@1.13.2:
     optionalDependencies:
+      sherpa-onnx-darwin-arm64: 1.13.2
+      sherpa-onnx-darwin-x64: 1.13.2
       sherpa-onnx-linux-arm64: 1.13.2
       sherpa-onnx-linux-x64: 1.13.2
       sherpa-onnx-win-ia32: 1.13.2

@@ -621,10 +621,12 @@ function App(): React.JSX.Element {
     void window.api.dictation
       .updateSettings({
         customShortcutAccelerator: featureSettings.localTranscriberCustomShortcutAccelerator,
+        acceleratorSelection: featureSettings.localTranscriberAccelerator,
         enabled: featureSettings.localTranscriberEnabled,
         keepAudioHistory: featureSettings.keepDictationAudioHistory,
         keepLastAudioSample: featureSettings.keepLastDictationAudioSample,
         keepTranscriptHistory: featureSettings.keepDictationTranscriptHistory,
+        modelSelection: featureSettings.localTranscriberModel,
         overlayEnabled: featureSettings.dictationOverlayEnabled,
         recordingMode: featureSettings.localTranscriberRecordingMode,
         shortcutId: featureSettings.localTranscriberShortcut
@@ -637,7 +639,9 @@ function App(): React.JSX.Element {
     featureSettings.keepLastDictationAudioSample,
     featureSettings.keepDictationTranscriptHistory,
     featureSettings.localTranscriberCustomShortcutAccelerator,
+    featureSettings.localTranscriberAccelerator,
     featureSettings.localTranscriberEnabled,
+    featureSettings.localTranscriberModel,
     featureSettings.localTranscriberRecordingMode,
     featureSettings.localTranscriberShortcut
   ])
@@ -1567,7 +1571,7 @@ function App(): React.JSX.Element {
     })
   }
 
-  const installParakeetModel = (): void => {
+  const installDictationModel = (): void => {
     void window.api.dictation.installModel().then(setDictationSnapshot)
   }
 
@@ -1866,7 +1870,7 @@ function App(): React.JSX.Element {
           microphonePermission={dictationMicrophonePermission}
           onChangeCodeEditorSettings={changeCodeEditorSettings}
           onChangeFeatureSettings={changeFeatureSettings}
-          onInstallParakeet={installParakeetModel}
+          onInstallModel={installDictationModel}
           onOpenMicrophoneSettings={() => {
             if (typeof window.api.dictation.openMicrophoneSettings === 'function') {
               window.api.dictation.openMicrophoneSettings()

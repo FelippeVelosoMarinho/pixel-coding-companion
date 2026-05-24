@@ -13,17 +13,25 @@ import type {
 import {
   PARAKEET_COREML_MODEL_DOWNLOAD_SIZE_LABEL,
   PARAKEET_COREML_MODEL_URL,
+  getDefaultDictationAcceleratorSelection,
+  getDefaultDictationModelSelection,
   getDictationShortcutLabel,
+  normalizeDictationAcceleratorSelection,
+  normalizeDictationModelSelection,
   normalizeDictationShortcutAccelerator
 } from '../../shared/dictation'
 import type { DictationBackend } from './dictationBackends'
 
+const DEFAULT_DICTATION_MODEL_SELECTION = getDefaultDictationModelSelection()
+
 const DEFAULT_DICTATION_SETTINGS: DictationSettings = {
+  acceleratorSelection: getDefaultDictationAcceleratorSelection(DEFAULT_DICTATION_MODEL_SELECTION),
   customShortcutAccelerator: '',
   enabled: false,
   keepAudioHistory: false,
   keepLastAudioSample: false,
   keepTranscriptHistory: true,
+  modelSelection: DEFAULT_DICTATION_MODEL_SELECTION,
   overlayEnabled: false,
   recordingMode: 'hold',
   shortcutId: 'control-option-hold'
@@ -119,6 +127,7 @@ export class DictationController {
     this.reportInsertionResult = reportInsertionResult
     this.minRecordingMs = minRecordingMs
     this.testRecordingMs = testRecordingMs
+    this.backend.updateSettings?.(this.settings)
   }
 
   getSnapshot(): DictationSnapshot {
@@ -267,7 +276,12 @@ export class DictationController {
   }
 
   updateSettings(settings: DictationSettings): DictationSnapshot {
+    const modelSelection = normalizeDictationModelSelection(settings.modelSelection)
     this.settings = {
+      acceleratorSelection: normalizeDictationAcceleratorSelection(
+        settings.acceleratorSelection,
+        modelSelection
+      ),
       customShortcutAccelerator: normalizeDictationShortcutAccelerator(
         settings.customShortcutAccelerator
       ),
@@ -275,10 +289,12 @@ export class DictationController {
       keepAudioHistory: settings.keepAudioHistory,
       keepLastAudioSample: settings.keepLastAudioSample,
       keepTranscriptHistory: settings.keepTranscriptHistory,
+      modelSelection,
       overlayEnabled: settings.overlayEnabled,
       recordingMode: settings.recordingMode,
       shortcutId: settings.shortcutId
     }
+    this.backend.updateSettings?.(this.settings)
     if (!this.settings.enabled && this.state !== 'idle') {
       this.clearPendingStopTimer()
       this.clearTestRecordingTimer()

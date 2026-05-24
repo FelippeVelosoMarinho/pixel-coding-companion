@@ -12,8 +12,10 @@ const featureSettings: WorkspaceFeatureSettings = {
   keepDictationTranscriptHistory: true,
   keepLastDictationAudioSample: false,
   localTranscriberAudioInputDeviceId: null,
+  localTranscriberAccelerator: 'gpu',
   localTranscriberCustomShortcutAccelerator: '',
   localTranscriberEnabled: false,
+  localTranscriberModel: 'whisper-medium',
   localTranscriberRecordingMode: 'hold',
   localTranscriberShortcut: 'control-option-hold',
   playSoundsUponFinishing: false
@@ -34,7 +36,7 @@ function renderConfigsPanel(
       terminalThemeId="catppuccin_mocha"
       onChangeCodeEditorSettings={vi.fn()}
       onChangeFeatureSettings={vi.fn()}
-      onInstallParakeet={vi.fn()}
+      onInstallModel={vi.fn()}
       onOpenMicrophoneSettings={vi.fn()}
       onRefreshAudioInputs={vi.fn()}
       onRequestMicrophonePermission={vi

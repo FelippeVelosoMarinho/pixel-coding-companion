@@ -1,15 +1,21 @@
 import {
+  DICTATION_ACCELERATOR_SELECTION_OPTIONS,
+  DICTATION_MODEL_SELECTION_OPTIONS,
   PARAKEET_COREML_MODEL_DOWNLOAD_SIZE_LABEL,
   PARAKEET_COREML_MODEL_URL,
   createDictationShortcutAccelerator,
   getDictationShortcutLabel,
+  normalizeDictationAcceleratorSelection,
+  type DictationAcceleratorSelection,
   type DictationMicrophonePermissionSnapshot,
+  type DictationModelSelection,
   type DictationSnapshot,
   type DictationStatsSnapshot
 } from '../../../shared/dictation'
 import { useState, type KeyboardEvent } from 'react'
 import type { WorkspaceFeatureSettings } from '../../../shared/workspace'
 import type { DictationAudioInputDevice } from '../app/dictationCapture'
+import { getRendererPlatform } from '../app/runtimePlatform'
 
 type DictationPanelProps = {
   audioInputDevices: DictationAudioInputDevice[]
@@ -21,7 +27,7 @@ type DictationPanelProps = {
   microphonePermission: DictationMicrophonePermissionSnapshot | null
   title?: string
   onChangeFeatureSettings: (featureSettings: WorkspaceFeatureSettings) => void
-  onInstallParakeet: () => void
+  onInstallModel: () => void
   onOpenMicrophoneSettings: () => void
   onRefreshAudioInputs: () => void
   onRequestMicrophonePermission: () => Promise<DictationMicrophonePermissionSnapshot>
@@ -72,22 +78,37 @@ function getMicrophonePermissionLabel(
   return 'Unknown'
 }
 
-function getModelAssetLabel(snapshot?: DictationSnapshot | null): string {
+function getModelAssetLabel(
+  modelSelection: DictationModelSelection,
+  snapshot?: DictationSnapshot | null
+): string {
+  if (modelSelection === 'whisper-medium') return 'Whisper Medium assets'
   if (snapshot?.backend.id === 'onnx-sherpa') return 'Parakeet ONNX assets'
   if (snapshot?.backend.id === 'macos-parakeet-coreml') return 'Parakeet Core ML assets'
 
   return 'Parakeet assets'
 }
 
+function getModelTitle(modelSelection: DictationModelSelection): string {
+  return modelSelection === 'whisper-medium' ? 'Whisper Medium Model' : 'Parakeet Model'
+}
+
+function getModelInstallLabel(modelSelection: DictationModelSelection): string {
+  return modelSelection === 'whisper-medium' ? 'Whisper Medium' : 'Parakeet'
+}
+
 function shouldShowMacMicrophoneSettings(snapshot?: DictationSnapshot | null): boolean {
   return snapshot?.backend.id === 'macos-parakeet-coreml'
 }
 
-function getShortcutPlatform(snapshot?: DictationSnapshot | null): NodeJS.Platform {
+function getShortcutPlatform(
+  snapshot: DictationSnapshot | null | undefined,
+  rendererPlatform: NodeJS.Platform
+): NodeJS.Platform {
   if (snapshot?.backend.id === 'onnx-sherpa') return 'linux'
   if (snapshot?.backend.id === 'macos-parakeet-coreml') return 'darwin'
 
-  return process.platform
+  return rendererPlatform
 }
 
 function getLinuxShortcutFallbackMessage(snapshot?: DictationSnapshot | null): string | null {
@@ -114,7 +135,7 @@ export function DictationPanel({
   microphonePermission,
   title = 'Dictation',
   onChangeFeatureSettings,
-  onInstallParakeet,
+  onInstallModel,
   onOpenMicrophoneSettings,
   onRefreshAudioInputs,
   onRequestMicrophonePermission,
@@ -124,8 +145,19 @@ export function DictationPanel({
   const dictationBackendStatus = getBackendStatusLabel(dictationSnapshot)
   const dictationBackendMessage =
     dictationSnapshot?.backend.ready === false ? dictationSnapshot.backend.message : undefined
-  const modelAssetLabel = getModelAssetLabel(dictationSnapshot)
-  const shortcutPlatform = getShortcutPlatform(dictationSnapshot)
+  const rendererPlatform = getRendererPlatform()
+  const selectedModel = featureSettings.localTranscriberModel
+  const selectedAccelerator = normalizeDictationAcceleratorSelection(
+    featureSettings.localTranscriberAccelerator,
+    selectedModel,
+    rendererPlatform
+  )
+  const isLinuxModelSelectionVisible = rendererPlatform === 'linux'
+  const isParakeetSelected = selectedModel === 'parakeet'
+  const modelAssetLabel = getModelAssetLabel(selectedModel, dictationSnapshot)
+  const modelInstallLabel = getModelInstallLabel(selectedModel)
+  const modelTitle = getModelTitle(selectedModel)
+  const shortcutPlatform = getShortcutPlatform(dictationSnapshot, rendererPlatform)
   const linuxShortcutFallbackMessage = getLinuxShortcutFallbackMessage(dictationSnapshot)
   const model = dictationSnapshot?.model ?? {
     downloadedBytes: 0,
@@ -222,6 +254,31 @@ export function DictationPanel({
     onChangeFeatureSettings({
       ...featureSettings,
       localTranscriberAudioInputDeviceId: deviceId || null
+    })
+  }
+
+  const updateTranscriberModel = (modelSelection: DictationModelSelection): void => {
+    onChangeFeatureSettings({
+      ...featureSettings,
+      localTranscriberAccelerator: normalizeDictationAcceleratorSelection(
+        featureSettings.localTranscriberAccelerator,
+        modelSelection,
+        rendererPlatform
+      ),
+      localTranscriberModel: modelSelection
+    })
+  }
+
+  const updateTranscriberAccelerator = (
+    acceleratorSelection: DictationAcceleratorSelection
+  ): void => {
+    onChangeFeatureSettings({
+      ...featureSettings,
+      localTranscriberAccelerator: normalizeDictationAcceleratorSelection(
+        acceleratorSelection,
+        selectedModel,
+        rendererPlatform
+      )
     })
   }
 
@@ -373,6 +430,69 @@ export function DictationPanel({
             </div>
           </div>
 
+          {isLinuxModelSelectionVisible ? (
+            <div className="dictation-setting-row">
+              <div className="dictation-setting-copy">
+                <h3>Model</h3>
+                <p>Choose the local Linux transcription engine for new dictation requests.</p>
+              </div>
+
+              <div className="dictation-setting-control">
+                <select
+                  className="dictation-config__select"
+                  aria-label="Dictation model"
+                  value={selectedModel}
+                  onChange={(event) =>
+                    updateTranscriberModel(event.currentTarget.value as DictationModelSelection)
+                  }
+                >
+                  {DICTATION_MODEL_SELECTION_OPTIONS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : null}
+
+          {isLinuxModelSelectionVisible ? (
+            <div className="dictation-setting-row">
+              <div className="dictation-setting-copy">
+                <h3>Acceleration</h3>
+                <p>GPU uses Vulkan for Whisper Medium. Parakeet runs on CPU in Pixel.</p>
+                {isParakeetSelected ? (
+                  <small className="dictation-config__notice">
+                    GPU is available only for Whisper Medium.
+                  </small>
+                ) : null}
+              </div>
+
+              <div className="dictation-setting-control">
+                <select
+                  className="dictation-config__select"
+                  aria-label="Dictation accelerator"
+                  value={selectedAccelerator}
+                  onChange={(event) =>
+                    updateTranscriberAccelerator(
+                      event.currentTarget.value as DictationAcceleratorSelection
+                    )
+                  }
+                >
+                  {DICTATION_ACCELERATOR_SELECTION_OPTIONS.map((option) => (
+                    <option
+                      key={option.id}
+                      value={option.id}
+                      disabled={isParakeetSelected && option.id === 'gpu'}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : null}
+
           <div className="dictation-setting-row">
             <div className="dictation-setting-copy">
               <h3>Backend</h3>
@@ -499,7 +619,7 @@ export function DictationPanel({
         </section>
 
         <section className="dictation-settings-group" aria-labelledby="dictation-model-title">
-          <h2 id="dictation-model-title">Parakeet Model</h2>
+          <h2 id="dictation-model-title">{modelTitle}</h2>
 
           <div className="dictation-setting-row">
             <div className="dictation-setting-copy">
@@ -526,7 +646,7 @@ export function DictationPanel({
                   <div
                     className="dictation-download-progress__bar"
                     role="progressbar"
-                    aria-label="Parakeet download progress"
+                    aria-label={`${modelInstallLabel} download progress`}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={model.percent}
@@ -546,13 +666,13 @@ export function DictationPanel({
                   className="primary-button"
                   type="button"
                   disabled={isModelInstalling || isModelInstalled}
-                  onClick={onInstallParakeet}
+                  onClick={onInstallModel}
                 >
                   {isModelInstalling
                     ? `Downloading ${model.percent.toFixed(0)}%`
                     : isModelInstalled
-                      ? 'Parakeet installed'
-                      : `Download Parakeet (${model.requiredBytesLabel})`}
+                      ? `${modelInstallLabel} installed`
+                      : `Download ${modelInstallLabel} (${model.requiredBytesLabel})`}
                 </button>
                 <button
                   className="secondary-button"
