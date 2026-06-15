@@ -1182,7 +1182,7 @@ function App(): React.JSX.Element {
       (session) => session.id !== sessionId && session.projectId === activeProject?.id
     )
 
-    if (sessionToStop && isLiveSession(sessionToStop)) {
+    if (sessionToStop) {
       void window.api.terminal.stop(sessionId)
     }
 

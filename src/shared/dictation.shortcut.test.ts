@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createDictationShortcutAccelerator,
+  formatDictationShortcutAccelerator,
   getDictationShortcutAccelerator,
   getDictationShortcutLabel,
   matchesDictationShortcutInput,
@@ -118,6 +119,66 @@ describe('createDictationShortcutAccelerator', () => {
         shiftKey: false
       })
     ).toBe('CommandOrControl+Space')
+  })
+
+  it('captures the macOS Hyper semicolon chord as a canonical accelerator', () => {
+    expect(
+      createDictationShortcutAccelerator({
+        altKey: true,
+        code: 'Semicolon',
+        ctrlKey: true,
+        key: ';',
+        metaKey: true,
+        shiftKey: true
+      })
+    ).toBe('CommandOrControl+Alt+Shift+Super+Semicolon')
+  })
+
+  it('captures a shifted semicolon via KeyboardEvent.code even when key is ":"', () => {
+    expect(
+      createDictationShortcutAccelerator({
+        altKey: true,
+        code: 'Semicolon',
+        ctrlKey: true,
+        key: ':',
+        metaKey: true,
+        shiftKey: true
+      })
+    ).toBe('CommandOrControl+Alt+Shift+Super+Semicolon')
+  })
+})
+
+describe('semicolon shortcut canonicalization', () => {
+  it('normalizes the canonical Hyper semicolon accelerator', () => {
+    expect(
+      normalizeDictationShortcutAccelerator('CommandOrControl+Alt+Shift+Super+Semicolon')
+    ).toBe('CommandOrControl+Alt+Shift+Super+Semicolon')
+  })
+
+  it('formats the canonical accelerator with a semicolon label', () => {
+    expect(formatDictationShortcutAccelerator('CommandOrControl+Alt+Shift+Super+Semicolon')).toBe(
+      'Ctrl+Alt+Shift+Meta+;'
+    )
+  })
+
+  it('matches an input event with key Semicolon and all four modifiers', () => {
+    expect(
+      matchesDictationShortcutInput(
+        {
+          customShortcutAccelerator: 'CommandOrControl+Alt+Shift+Super+Semicolon',
+          shortcutId: 'custom'
+        },
+        {
+          alt: true,
+          control: true,
+          isAutoRepeat: false,
+          key: 'Semicolon',
+          meta: true,
+          shift: true,
+          type: 'keyDown'
+        }
+      )
+    ).toBe(true)
   })
 })
 

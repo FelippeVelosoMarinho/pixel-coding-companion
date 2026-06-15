@@ -30,6 +30,7 @@ type ManagedTerminal = {
   pendingData: string
   pid: number
   process: PtyProcess | null
+  reusableByStableKey: boolean
   sessionId: TerminalSessionId
   shell: string
   stableKey?: string
@@ -130,6 +131,7 @@ export class TerminalManager {
       pendingData: '',
       pid: terminal.pid,
       process: terminal,
+      reusableByStableKey: Boolean(stableKey),
       sessionId: request.id,
       shell: shellPath,
       stableKey
@@ -151,6 +153,7 @@ export class TerminalManager {
           id: managedTerminal.sessionId,
           exitCode: Number(match[1])
         })
+        managedTerminal.reusableByStableKey = false
       }
 
       visibleData += combinedData.slice(lastIndex)
@@ -254,6 +257,8 @@ export class TerminalManager {
   }
 
   private getTerminalStableKey(request: TerminalStartRequest): string | undefined {
+    if (request.sessionKind === 'shell') return undefined
+
     const context = request.companionContext
     if (!context?.projectId || !context.terminalId) return undefined
 
@@ -268,7 +273,7 @@ export class TerminalManager {
     if (!stableKey) return undefined
 
     for (const terminal of new Set(this.terminals.values())) {
-      if (terminal.stableKey === stableKey && terminal.process) {
+      if (terminal.stableKey === stableKey && terminal.process && terminal.reusableByStableKey) {
         return terminal
       }
     }

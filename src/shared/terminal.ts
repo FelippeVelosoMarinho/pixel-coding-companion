@@ -2,7 +2,7 @@ import type { CompanionBridgeApi } from './companion'
 import type { DictationApi } from './dictation'
 import type { ClipboardApi, SystemApi } from './system'
 import type { VaultApi } from './vault'
-import type { PixelLauncherAgentId, ViewApi, WorkspaceApi } from './workspace'
+import type { PixelLauncherAgentId, SessionKind, ViewApi, WorkspaceApi } from './workspace'
 
 export const TERMINAL_CHANNELS = {
   start: 'terminal:start',
@@ -22,6 +22,7 @@ export type TerminalStartRequest = {
   autoLaunchInput?: string
   cols: number
   rows: number
+  sessionKind?: SessionKind
   companionContext?: TerminalCompanionContext
   cwd?: string
   commands?: string[]

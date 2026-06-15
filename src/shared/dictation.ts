@@ -588,6 +588,10 @@ export function getDictationShortcutTriggerKey(
 
 export function normalizeDictationShortcutInputKey(key: string): string {
   if (key === ' ' || key.toLowerCase() === 'space') return 'Space'
+
+  const punctuationKey = canonicalPunctuationKey(key)
+  if (punctuationKey) return punctuationKey
+
   if (key.length === 1) return key.toUpperCase()
   if (/^F(?:[1-9]|1[0-9]|2[0-4])$/i.test(key)) return key.toUpperCase()
 
@@ -596,6 +600,7 @@ export function normalizeDictationShortcutInputKey(key: string): string {
 
 export type DictationShortcutCaptureInput = {
   altKey: boolean
+  code?: string
   ctrlKey: boolean
   key: string
   metaKey: boolean
@@ -612,6 +617,44 @@ const MODIFIER_KEYS = new Set([
   'Super',
   'Hyper'
 ])
+
+/**
+ * Canonical key identities for punctuation triggers.
+ *
+ * Punctuation keys must be modeled as a stable key identity (like VS Code's
+ * `KeyCode.Semicolon`) rather than as a typed character, because `event.key`
+ * changes with Shift and keyboard layout (`;` becomes `:` while Shift is held).
+ * Each definition lists the canonical accelerator token, its display label,
+ * the matching `KeyboardEvent.code`, and any typed-character aliases.
+ */
+type PunctuationKeyDefinition = {
+  aliases: string[]
+  canonical: string
+  code: string
+  label: string
+}
+
+const PUNCTUATION_KEYS: PunctuationKeyDefinition[] = [
+  { aliases: [';', ':'], canonical: 'Semicolon', code: 'Semicolon', label: ';' }
+]
+
+const PUNCTUATION_KEY_BY_ALIAS = new Map<string, string>()
+const PUNCTUATION_LABEL_BY_CANONICAL = new Map<string, string>()
+
+for (const definition of PUNCTUATION_KEYS) {
+  PUNCTUATION_KEY_BY_ALIAS.set(definition.canonical.toLowerCase(), definition.canonical)
+  PUNCTUATION_KEY_BY_ALIAS.set(definition.code.toLowerCase(), definition.canonical)
+  for (const alias of definition.aliases) {
+    PUNCTUATION_KEY_BY_ALIAS.set(alias, definition.canonical)
+  }
+  PUNCTUATION_LABEL_BY_CANONICAL.set(definition.canonical, definition.label)
+}
+
+function canonicalPunctuationKey(value: string): string | null {
+  return (
+    PUNCTUATION_KEY_BY_ALIAS.get(value) ?? PUNCTUATION_KEY_BY_ALIAS.get(value.toLowerCase()) ?? null
+  )
+}
 
 const NAMED_ACCELERATOR_KEYS: Record<string, string> = {
   ' ': 'Space',
@@ -636,7 +679,10 @@ const NAMED_ACCELERATOR_KEYS: Record<string, string> = {
 export function createDictationShortcutAccelerator(input: DictationShortcutCaptureInput): string {
   if (MODIFIER_KEYS.has(input.key)) return ''
 
-  const key = normalizeDictationShortcutKey(input.key)
+  // Prefer `KeyboardEvent.code` for punctuation so a shifted `:` still records
+  // the canonical `Semicolon`; fall back to the typed key for everything else.
+  const codeKey = input.code ? canonicalPunctuationKey(input.code) : null
+  const key = codeKey ?? normalizeDictationShortcutKey(input.key)
   if (!key) return ''
 
   const modifiers = [
@@ -697,7 +743,7 @@ export function formatDictationShortcutAccelerator(value: string): string {
     .map((part) => {
       if (part === 'CommandOrControl') return 'Ctrl'
       if (part === 'Super') return 'Meta'
-      return part
+      return PUNCTUATION_LABEL_BY_CANONICAL.get(part) ?? part
     })
     .join('+')
 }
@@ -716,6 +762,9 @@ function normalizeDictationShortcutModifier(value: string): string {
 function normalizeDictationShortcutKey(value: string): string {
   const namedKey = NAMED_ACCELERATOR_KEYS[value]
   if (namedKey) return namedKey
+
+  const punctuationKey = canonicalPunctuationKey(value)
+  if (punctuationKey) return punctuationKey
 
   const upper = value.length === 1 ? value.toUpperCase() : value
   if (/^[A-Z0-9]$/.test(upper)) return upper

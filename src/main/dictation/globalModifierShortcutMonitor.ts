@@ -217,8 +217,25 @@ function createModifierSnapshot(modifiers: Partial<ModifierSnapshot> = {}): Modi
   }
 }
 
-function keyNameForKeyCode(keyCode: number): string {
-  return modifierKeyNameForKeyCode(keyCode) ?? `Key${keyCode}`
+export function keyNameForKeyCode(keyCode: number): string {
+  return (
+    modifierKeyNameForKeyCode(keyCode) ?? punctuationKeyNameForKeyCode(keyCode) ?? `Key${keyCode}`
+  )
+}
+
+/**
+ * Map macOS virtual key codes for punctuation triggers to the same canonical
+ * key names used by shared shortcut matching (e.g. `Semicolon`). Without this,
+ * the native monitor would emit `Key41` and global matching for `CapsLock+;`
+ * would never align with the stored `Semicolon` accelerator.
+ */
+function punctuationKeyNameForKeyCode(keyCode: number): string | null {
+  switch (keyCode) {
+    case 0x29:
+      return 'Semicolon'
+    default:
+      return null
+  }
 }
 
 function modifierKeyNameForKeyCode(keyCode: number): string | null {
