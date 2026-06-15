@@ -8,6 +8,10 @@ import {
   SYSTEM_CHANNELS,
   type CodeEditorCheckRequest,
   type CodeEditorCheckResult,
+  type DockerActionRequest,
+  type DockerActionResult,
+  type HealthSnapshot,
+  type HealthSnapshotRequest,
   type OpenTargetRequest,
   type OpenTargetResult,
   type WorkspaceChangesRequest,
@@ -191,6 +195,10 @@ const api: CompanionApi = {
   system: {
     checkCodeEditor: (request: CodeEditorCheckRequest): Promise<CodeEditorCheckResult> =>
       ipcRenderer.invoke(SYSTEM_CHANNELS.checkCodeEditor, request),
+    dockerAction: (request: DockerActionRequest): Promise<DockerActionResult> =>
+      ipcRenderer.invoke(SYSTEM_CHANNELS.dockerAction, request),
+    getHealthSnapshot: (request?: HealthSnapshotRequest): Promise<HealthSnapshot> =>
+      ipcRenderer.invoke(SYSTEM_CHANNELS.getHealthSnapshot, request),
     listChangedFiles: (request: WorkspaceChangesRequest): Promise<WorkspaceChangesResult> =>
       ipcRenderer.invoke(SYSTEM_CHANNELS.listChangedFiles, request),
     openTarget: (request: OpenTargetRequest): Promise<OpenTargetResult> =>

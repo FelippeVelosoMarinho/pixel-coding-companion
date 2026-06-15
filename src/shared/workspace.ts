@@ -124,6 +124,7 @@ export type RunningSession = {
   commands: string[]
   status: RunningSessionStatus
   metadata: string
+  pid?: number
   startedAt: string
   endedAt?: string
   exitCode?: number

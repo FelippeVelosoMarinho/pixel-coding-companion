@@ -23,7 +23,7 @@ type TerminalPaneProps = {
   terminalThemeId: TerminalThemeId
   onSessionActivity: (sessionId: string, output: string) => void
   onSessionStartError: (sessionId: string, errorMessage: string) => void
-  onSessionStarted: (sessionId: string, metadata: string) => void
+  onSessionStarted: (sessionId: string, metadata: string, pid: number) => void
 }
 
 function getStatusLabel(status: RunningSessionStatus): string {
@@ -345,7 +345,7 @@ export function TerminalPane({
 
           const currentStatus = sessionStatusRef.current
           if (currentStatus === 'starting' || currentStatus === 'running') {
-            onSessionStarted(session.id, `${response.shell} - pid ${response.pid}`)
+            onSessionStarted(session.id, `${response.shell} - pid ${response.pid}`, response.pid)
           }
         })
         .catch((error: unknown) => {

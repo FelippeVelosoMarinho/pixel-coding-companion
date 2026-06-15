@@ -20,3 +20,4 @@ workspaces.json
 
 # IDEs
 .codex
+docs/*.AppImage

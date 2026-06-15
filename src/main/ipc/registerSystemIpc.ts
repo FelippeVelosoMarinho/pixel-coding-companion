@@ -1,11 +1,16 @@
 import { ipcMain } from 'electron'
 import { checkCodeEditor } from '../codeEditors'
+import { getHealthSnapshot, runDockerAction } from '../health/healthService'
 import { openTarget } from '../openTarget'
 import { listChangedFiles } from '../workspaceChanges'
 import {
   SYSTEM_CHANNELS,
   type CodeEditorCheckRequest,
   type CodeEditorCheckResult,
+  type DockerActionRequest,
+  type DockerActionResult,
+  type HealthSnapshot,
+  type HealthSnapshotRequest,
   type OpenTargetRequest,
   type OpenTargetResult,
   type WorkspaceChangesRequest,
@@ -17,6 +22,15 @@ export function registerSystemIpc(): void {
     SYSTEM_CHANNELS.checkCodeEditor,
     async (_, request: CodeEditorCheckRequest): Promise<CodeEditorCheckResult> =>
       checkCodeEditor(request)
+  )
+  ipcMain.handle(
+    SYSTEM_CHANNELS.dockerAction,
+    async (_, request: DockerActionRequest): Promise<DockerActionResult> => runDockerAction(request)
+  )
+  ipcMain.handle(
+    SYSTEM_CHANNELS.getHealthSnapshot,
+    async (_, request?: HealthSnapshotRequest): Promise<HealthSnapshot> =>
+      getHealthSnapshot(request)
   )
   ipcMain.handle(
     SYSTEM_CHANNELS.listChangedFiles,

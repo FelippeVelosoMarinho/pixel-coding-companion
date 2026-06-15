@@ -30,6 +30,7 @@ import { CompanionCatalogPanel } from './components/CompanionCatalogPanel'
 import { CompanionPanel } from './components/CompanionPanel'
 import { ConfigsPanel } from './components/ConfigsPanel'
 import { DictationWorkspacePanel } from './components/DictationWorkspacePanel'
+import { HealthyTerminalPanel } from './components/HealthyTerminalPanel'
 import { LoadingScreen } from './components/LoadingScreen'
 import { OnboardingFlow, type OnboardingResult } from './components/OnboardingFlow'
 import { ProjectFormModal } from './components/ProjectFormModal'
@@ -129,6 +130,7 @@ type RunningSessionPatch = Partial<
     | 'lastActivityAt'
     | 'lastOutputPreview'
     | 'metadata'
+    | 'pid'
     | 'status'
   >
 >
@@ -742,6 +744,11 @@ function App(): React.JSX.Element {
       label: 'Dictation'
     },
     {
+      icon: 'health',
+      id: 'health',
+      label: 'Healthy Monitor'
+    },
+    {
       icon: 'vaults',
       id: 'vaults',
       label: 'Vaults'
@@ -898,10 +905,11 @@ function App(): React.JSX.Element {
   }, [activeSession?.id, companionBridgeState.messages, runningSessions])
 
   const markSessionStarted = useCallback(
-    (sessionId: string, metadata: string): void => {
+    (sessionId: string, metadata: string, pid: number): void => {
       updateSession(sessionId, {
         lastActivityAt: new Date().toISOString(),
         metadata,
+        pid,
         status: 'running'
       })
     },
@@ -1895,6 +1903,8 @@ function App(): React.JSX.Element {
           onCopyEntry={copyDictationHistoryEntry}
           onDeleteEntry={deleteDictationHistoryEntry}
         />
+      ) : activeActivityItemId === 'health' ? (
+        <HealthyTerminalPanel runningSessions={runningSessions} />
       ) : activeActivityItemId === 'vaults' ? (
         <VaultWorkspacePanel
           activeVault={activeVault}
@@ -1921,8 +1931,10 @@ function App(): React.JSX.Element {
           getCompanionMessageColor(message, projects, terminalConfigs, activeProjectColor)
         }
         messages={companionTerminalMessages}
+        onOpenHealth={() => setActiveActivityItemId('health')}
         onResizePointerDown={(event) => startLayoutResize(event, 'companionWidth')}
         progress={activeCompanionProgress}
+        runningSessions={runningSessions}
       />
 
       {terminalHoverCard && (

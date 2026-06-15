@@ -21,7 +21,7 @@ type TerminalWorkspacePanelProps = {
   onOpenPromptPicker: () => void
   onSessionActivity: (sessionId: string, output: string) => void
   onSessionStartError: (sessionId: string, errorMessage: string) => void
-  onSessionStarted: (sessionId: string, metadata: string) => void
+  onSessionStarted: (sessionId: string, metadata: string, pid: number) => void
   onStartWorkspace: () => void
   runningSessions: RunningSession[]
   selectedSessionId: string | null

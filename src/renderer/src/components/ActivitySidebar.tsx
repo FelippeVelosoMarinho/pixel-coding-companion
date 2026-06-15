@@ -5,10 +5,18 @@ export type ActivitySidebarItemId =
   | 'companions'
   | 'prompts'
   | 'dictation'
+  | 'health'
   | 'configs'
   | 'vaults'
 
-type ActivityIconName = 'companion' | 'configs' | 'dictation' | 'prompts' | 'terminal' | 'vaults'
+type ActivityIconName =
+  | 'companion'
+  | 'configs'
+  | 'dictation'
+  | 'health'
+  | 'prompts'
+  | 'terminal'
+  | 'vaults'
 
 export type ActivitySidebarItem = {
   badge?: number | string
@@ -64,6 +72,13 @@ function ActivityIcon({ name }: { name: ActivityIconName }): ReactNode {
           <path d="M5 11a7 7 0 0 0 14 0" />
           <path d="M12 18v3" />
           <path d="M9 21h6" />
+        </svg>
+      )
+    case 'health':
+      return (
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M4 13h4l2-6 4 12 2-6h4" />
+          <path d="M4 5h16v14h-16z" />
         </svg>
       )
     case 'vaults':

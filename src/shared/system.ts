@@ -1,5 +1,7 @@
 export const SYSTEM_CHANNELS = {
   checkCodeEditor: 'system:check-code-editor',
+  dockerAction: 'system:docker-action',
+  getHealthSnapshot: 'system:get-health-snapshot',
   listChangedFiles: 'system:list-changed-files',
   openTarget: 'system:open-target'
 } as const
@@ -114,8 +116,100 @@ export type ClipboardApi = {
   writeText: (text: string) => void
 }
 
+export type HealthConnectionStatus = 'live' | 'degraded' | 'offline'
+
+export type HealthSignal = {
+  id: string
+  createdAt: string
+  kind: 'cpu' | 'memory' | 'disk' | 'docker' | 'process'
+  message: string
+  processName?: string
+  pid?: number
+  severity: 'info' | 'warning' | 'critical'
+}
+
+export type HealthProcess = {
+  command?: string
+  cpuPercent: number
+  memoryPercent: number
+  name: string
+  pid: number
+  pixelSessionName?: string
+  pixelTerminal: boolean
+}
+
+export type HealthDiskSnapshot = {
+  availableBytes: number
+  mount: string
+  totalBytes: number
+  usedBytes: number
+  usedPercent: number
+}
+
+export type HealthDockerContainer = {
+  cpuPercent?: number
+  id: string
+  image: string
+  memoryUsageBytes?: number
+  memoryLimitBytes?: number
+  memoryPercent?: number
+  name: string
+  ports: string
+  state: string
+  status: string
+}
+
+export type HealthGuidance = {
+  id: string
+  message: string
+  severity: 'info' | 'warning' | 'critical'
+  title: string
+}
+
+export type HealthSnapshotRequest = {
+  pixelTerminals?: Array<{
+    name: string
+    pid: number
+    sessionId: string
+  }>
+}
+
+export type HealthSnapshot = {
+  connection: {
+    checkedAt: string
+    message?: string
+    status: HealthConnectionStatus
+  }
+  cpuPercent: number
+  docker: {
+    containers: HealthDockerContainer[]
+    message?: string
+    status: 'live' | 'unavailable'
+  }
+  disk: HealthDiskSnapshot
+  guidance: HealthGuidance[]
+  memory: {
+    totalBytes: number
+    usedBytes: number
+    usedPercent: number
+  }
+  processes: HealthProcess[]
+  signals: HealthSignal[]
+}
+
+export type DockerActionRequest = {
+  action: 'restart' | 'start' | 'stop'
+  containerId: string
+}
+
+export type DockerActionResult =
+  | { ok: true }
+  | { ok: false; reason: 'docker_unavailable' | 'action_failed' | 'invalid_target' }
+
 export type SystemApi = {
   checkCodeEditor: (request: CodeEditorCheckRequest) => Promise<CodeEditorCheckResult>
+  dockerAction: (request: DockerActionRequest) => Promise<DockerActionResult>
+  getHealthSnapshot: (request?: HealthSnapshotRequest) => Promise<HealthSnapshot>
   listChangedFiles: (request: WorkspaceChangesRequest) => Promise<WorkspaceChangesResult>
   openTarget: (request: OpenTargetRequest) => Promise<OpenTargetResult>
 }
