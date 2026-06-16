@@ -319,6 +319,15 @@
   padding: 12px;
 }
 
+.health-container-list--local {
+  margin-bottom: 10px;
+}
+
+.health-container--local {
+  grid-template-columns: minmax(180px, 0.55fr) minmax(0, 1fr) auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .health-container strong,
 .health-container span {
   display: block;
@@ -348,6 +357,8 @@
 .health-container-actions {
   display: inline-flex;
   gap: 8px;
+  justify-self: end;
+  white-space: nowrap;
 }
 
 .health-container-actions button {

@@ -105,13 +105,6 @@
   background: rgba(255, 255, 255, 0.025);
 }
 
-.companion-health-strip {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.14);
-}
-
 .companion-health-strip > header {
   display: flex;
   align-items: center;
@@ -187,7 +180,27 @@
   grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   gap: 6px;
   min-width: 0;
-  overflow: visible;
+  max-height: 132px;
+  overflow: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-scrollbar-thumb) transparent;
+}
+
+.companion-service-list::-webkit-scrollbar {
+  width: var(--app-scrollbar-size);
+  height: var(--app-scrollbar-size);
+}
+
+.companion-service-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.companion-service-list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--app-scrollbar-thumb);
+  background-clip: content-box;
 }
 
 .companion-service {
@@ -230,6 +243,10 @@
 
 .companion-service--docker > span {
   background: rgba(78, 161, 255, 0.22);
+}
+
+.companion-service--local > span {
+  background: rgba(125, 211, 252, 0.2);
 }
 
 .companion-service div {

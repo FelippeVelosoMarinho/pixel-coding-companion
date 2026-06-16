@@ -14,6 +14,8 @@ import {
   type HealthSnapshotRequest,
   type OpenTargetRequest,
   type OpenTargetResult,
+  type StopLocalServiceRequest,
+  type StopLocalServiceResult,
   type WorkspaceChangesRequest,
   type WorkspaceChangesResult
 } from '../shared/system'
@@ -201,6 +203,8 @@ const api: CompanionApi = {
       ipcRenderer.invoke(SYSTEM_CHANNELS.getHealthSnapshot, request),
     listChangedFiles: (request: WorkspaceChangesRequest): Promise<WorkspaceChangesResult> =>
       ipcRenderer.invoke(SYSTEM_CHANNELS.listChangedFiles, request),
+    stopLocalService: (request: StopLocalServiceRequest): Promise<StopLocalServiceResult> =>
+      ipcRenderer.invoke(SYSTEM_CHANNELS.stopLocalService, request),
     openTarget: (request: OpenTargetRequest): Promise<OpenTargetResult> =>
       ipcRenderer.invoke(SYSTEM_CHANNELS.openTarget, request)
   },

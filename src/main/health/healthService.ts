@@ -1,4 +1,5 @@
 import { execFile } from 'child_process'
+import process from 'process'
 import { cpus, freemem, totalmem } from 'os'
 import { promisify } from 'util'
 import type {
@@ -6,14 +7,42 @@ import type {
   DockerActionResult,
   HealthDockerContainer,
   HealthGuidance,
+  HealthLocalService,
   HealthProcess,
   HealthSignal,
   HealthSnapshot,
-  HealthSnapshotRequest
+  HealthSnapshotRequest,
+  StopLocalServiceRequest,
+  StopLocalServiceResult
 } from '../../shared/system'
 
 const execFileAsync = promisify(execFile)
 const COMMAND_TIMEOUT_MS = 2200
+const LOCAL_SERVICE_LIMIT = 24
+const WELL_KNOWN_LOCAL_SERVICE_PORTS = new Set([
+  3000, 3001, 3333, 4000, 4173, 4200, 4321, 5000, 5173, 5174, 8000, 8080, 8787
+])
+const DEV_SERVICE_PATTERNS: Array<{ kind: string; pattern: RegExp }> = [
+  { kind: 'Vite', pattern: /\b(vite|electron-vite)\b/i },
+  { kind: 'Next.js', pattern: /\bnext\b.*\b(dev|start)\b/i },
+  { kind: 'Astro', pattern: /\bastro\b.*\b(dev|preview)\b/i },
+  { kind: 'Nuxt', pattern: /\bnuxt\b.*\b(dev|preview)\b/i },
+  { kind: 'Remix', pattern: /\bremix\b.*\b(dev|vite:dev)\b/i },
+  { kind: 'SvelteKit', pattern: /\b(svelte-kit|vite dev)\b/i },
+  { kind: 'Webpack', pattern: /\bwebpack(-dev-server)?\b/i },
+  { kind: 'Storybook', pattern: /\bstorybook\b/i },
+  { kind: 'Wrangler', pattern: /\bwrangler\b.*\b(dev|pages dev)\b/i },
+  { kind: 'FastAPI', pattern: /\b(uvicorn|fastapi)\b/i },
+  { kind: 'Flask', pattern: /\bflask\b.*\brun\b/i },
+  { kind: 'Django', pattern: /\bmanage\.py\b.*\brunserver\b/i },
+  { kind: 'Rails', pattern: /\b(rails|bin\/rails)\b.*\b(server|s)\b/i },
+  { kind: 'Spring', pattern: /\bspring-boot:run\b/i },
+  { kind: '.NET', pattern: /\bdotnet\b.*\b(watch|run)\b/i },
+  { kind: 'Go', pattern: /\bgo\b.*\brun\b/i },
+  { kind: 'Rust', pattern: /\bcargo\b.*\brun\b/i }
+]
+const PACKAGE_MANAGER_DEV_PATTERN =
+  /\b(npm|pnpm|yarn|bun)\b.*\b(run\s+)?(dev|start|serve|preview)\b/i
 
 type CommandResult = {
   ok: boolean
@@ -99,6 +128,230 @@ function parseProcessLine(line: string): HealthProcess | null {
     pid,
     pixelTerminal: false
   }
+}
+
+function normalizeListenAddress(value: string): { address: string; port: number } | null {
+  const cleanValue = value.trim().replace(/^\[|\]$/g, '')
+  const ipv6Match = cleanValue.match(/^\[?([^\]]+)\]?:(\d+)$/)
+  const simpleMatch = cleanValue.match(/^(.+)[.:](\d+)$/)
+  const match = ipv6Match ?? simpleMatch
+  if (!match) return null
+
+  const port = Number(match[2])
+  if (!Number.isInteger(port) || port <= 0) return null
+
+  return {
+    address: match[1] === '*' ? '0.0.0.0' : match[1],
+    port
+  }
+}
+
+function isLikelyUserFacingLocalService(service: HealthLocalService): boolean {
+  if (WELL_KNOWN_LOCAL_SERVICE_PORTS.has(service.port)) return true
+  if (service.port >= 3000 && service.port <= 9999) return true
+  return /node|npm|pnpm|yarn|bun|vite|next|astro|nuxt|python|ruby|rails|go|java/i.test(
+    `${service.name} ${service.command ?? ''}`
+  )
+}
+
+function getDevServiceKind(
+  service: Pick<HealthLocalService, 'command' | 'name' | 'port'>
+): string | undefined {
+  const haystack = `${service.name} ${service.command ?? ''}`
+  const match = DEV_SERVICE_PATTERNS.find((candidate) => candidate.pattern.test(haystack))
+  if (match) return match.kind
+  if (PACKAGE_MANAGER_DEV_PATTERN.test(haystack)) return 'Dev server'
+  if (
+    WELL_KNOWN_LOCAL_SERVICE_PORTS.has(service.port) &&
+    /\b(node|bun|deno|python|ruby|java)\b/i.test(haystack)
+  ) {
+    return 'Dev server'
+  }
+  return undefined
+}
+
+function withDevServiceMetadata(service: HealthLocalService): HealthLocalService {
+  const devServiceKind = getDevServiceKind(service)
+  if (!devServiceKind) return { ...service, devService: false }
+  return {
+    ...service,
+    devService: true,
+    devServiceKind
+  }
+}
+
+function normalizePid(value: number | undefined): number | undefined {
+  return value !== undefined && Number.isInteger(value) && value > 0 ? value : undefined
+}
+
+function uniqueLocalServices(services: HealthLocalService[]): HealthLocalService[] {
+  const seen = new Set<string>()
+  return services
+    .filter((service) => service.port > 0)
+    .sort((a, b) => a.port - b.port || a.name.localeCompare(b.name))
+    .filter((service) => {
+      const key = `${service.pid ?? service.name}:${service.address}:${service.port}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .filter(isLikelyUserFacingLocalService)
+    .map(withDevServiceMetadata)
+    .slice(0, LOCAL_SERVICE_LIMIT)
+}
+
+function parseLsofServiceLine(line: string): HealthLocalService | null {
+  const [name, pidText, addressText] = line.split('\t')
+  const endpoint = normalizeListenAddress(addressText ?? '')
+  if (!endpoint) return null
+
+  const pid = Number(pidText)
+  const normalizedPid = normalizePid(pid)
+  return {
+    ...endpoint,
+    command: name,
+    name: name || `Port ${endpoint.port}`,
+    ...(normalizedPid ? { pid: normalizedPid } : {}),
+    protocol: 'tcp'
+  }
+}
+
+function parseNetstatServiceLine(
+  line: string,
+  processNamesByPid: Map<number, string>
+): HealthLocalService | null {
+  const parts = line.trim().split(/\s+/)
+  if (parts[0]?.toUpperCase() !== 'TCP' || parts.length < 5) return null
+
+  const stateIndex = parts.findIndex((part) => part.toUpperCase() === 'LISTENING')
+  if (stateIndex < 0) return null
+
+  const endpoint = normalizeListenAddress(parts[1] ?? '')
+  if (!endpoint) return null
+
+  const pid = normalizePid(Number(parts[stateIndex + 1]))
+  const name = pid ? processNamesByPid.get(pid) : undefined
+  return {
+    ...endpoint,
+    name: name ?? `Port ${endpoint.port}`,
+    ...(name ? { command: name } : {}),
+    ...(pid ? { pid } : {}),
+    protocol: 'tcp'
+  }
+}
+
+function parseTasklistOutput(stdout: string): Map<number, string> {
+  const processes = new Map<number, string>()
+  for (const line of stdout.split(/\r?\n/).slice(1)) {
+    const values = line.match(/"([^"]*)"/g)?.map((value) => value.slice(1, -1)) ?? []
+    const pid = Number(values[1])
+    if (values[0] && Number.isInteger(pid)) processes.set(pid, values[0])
+  }
+  return processes
+}
+
+async function getUnixCommandLinesByPid(): Promise<Map<number, string>> {
+  const result = await runCommand('ps', ['-axo', 'pid=,command='])
+  if (!result.ok) return new Map()
+
+  const commands = new Map<number, string>()
+  for (const line of result.stdout.split(/\r?\n/)) {
+    const match = line.trim().match(/^(\d+)\s+(.+)$/)
+    if (!match) continue
+    const pid = Number(match[1])
+    if (Number.isInteger(pid) && match[2]) commands.set(pid, match[2])
+  }
+  return commands
+}
+
+async function getWindowsCommandLinesByPid(): Promise<Map<number, string>> {
+  const result = await runCommand('powershell.exe', [
+    '-NoProfile',
+    '-Command',
+    'Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine | ConvertTo-Csv -NoTypeInformation'
+  ])
+  if (!result.ok) return new Map()
+
+  const commands = new Map<number, string>()
+  for (const line of result.stdout.split(/\r?\n/).slice(1)) {
+    const values = line.match(/"([^"]*)"/g)?.map((value) => value.slice(1, -1)) ?? []
+    const pid = Number(values[0])
+    if (Number.isInteger(pid) && values[1]) commands.set(pid, values[1])
+  }
+  return commands
+}
+
+async function getLocalServices(): Promise<HealthLocalService[]> {
+  if (process.platform === 'win32') {
+    const [netstat, tasklist, commandLinesByPid] = await Promise.all([
+      runCommand('netstat.exe', ['-ano', '-p', 'tcp']),
+      runCommand('tasklist.exe', ['/FO', 'CSV', '/NH']),
+      getWindowsCommandLinesByPid()
+    ])
+    if (!netstat.ok) return []
+
+    const processNamesByPid = tasklist.ok ? parseTasklistOutput(tasklist.stdout) : new Map()
+    return uniqueLocalServices(
+      netstat.stdout
+        .split(/\r?\n/)
+        .map((line) => parseNetstatServiceLine(line, processNamesByPid))
+        .map((service) =>
+          service?.pid
+            ? {
+                ...service,
+                command: commandLinesByPid.get(service.pid) ?? service.command
+              }
+            : service
+        )
+        .filter((service): service is HealthLocalService => service !== null)
+    )
+  }
+
+  const [lsof, commandLinesByPid] = await Promise.all([
+    runCommand('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-F', 'cnP']),
+    getUnixCommandLinesByPid()
+  ])
+  if (lsof.ok) {
+    const services: HealthLocalService[] = []
+    let command = ''
+    let pid: number | undefined
+    for (const line of lsof.stdout.split(/\r?\n/)) {
+      const prefix = line.charAt(0)
+      const value = line.slice(1)
+      if (prefix === 'c') command = value
+      if (prefix === 'p') pid = Number(value)
+      if (prefix === 'n') {
+        const endpoint = normalizeListenAddress(value)
+        if (endpoint) {
+          const normalizedPid = normalizePid(pid)
+          services.push({
+            ...endpoint,
+            command: normalizedPid ? (commandLinesByPid.get(normalizedPid) ?? command) : command,
+            name: command || `Port ${endpoint.port}`,
+            ...(normalizedPid ? { pid: normalizedPid } : {}),
+            protocol: 'tcp'
+          })
+        }
+      }
+    }
+    return uniqueLocalServices(services)
+  }
+
+  const fallback = await runCommand('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN'])
+  if (!fallback.ok) return []
+
+  return uniqueLocalServices(
+    fallback.stdout
+      .split(/\r?\n/)
+      .slice(1)
+      .map((line) => {
+        const parts = line.trim().split(/\s+/)
+        return parseLsofServiceLine(
+          [parts[0], parts[1], parts.at(-2) ?? parts.at(-1) ?? ''].join('\t')
+        )
+      })
+      .filter((service): service is HealthLocalService => service !== null)
+  )
 }
 
 async function getTopProcesses(request?: HealthSnapshotRequest): Promise<HealthProcess[]> {
@@ -324,6 +577,15 @@ function buildGuidance(snapshot: Omit<HealthSnapshot, 'signals' | 'guidance'>): 
       title: 'Container load is visible'
     })
   }
+  const viteService = snapshot.localServices.find((service) => service.port === 5173)
+  if (viteService) {
+    guidance.push({
+      id: 'local-service-5173',
+      message: `${viteService.name} is listening on ${viteService.address}:${viteService.port}. It will appear as a local service even when it was not started by Pixel.`,
+      severity: 'info',
+      title: 'Local dev service detected'
+    })
+  }
   const busyPixelTerminal = snapshot.processes.find(
     (item) => item.pixelTerminal && item.cpuPercent >= 20
   )
@@ -350,10 +612,11 @@ export async function getHealthSnapshot(request?: HealthSnapshotRequest): Promis
   const totalBytes = totalmem()
   const availableBytes = freemem()
   const usedBytes = Math.max(0, totalBytes - availableBytes)
-  const [disk, processes, docker] = await Promise.all([
+  const [disk, processes, docker, localServices] = await Promise.all([
     getDiskUsage(),
     getTopProcesses(request),
-    getDockerContainers()
+    getDockerContainers(),
+    getLocalServices()
   ])
   const base = {
     connection: {
@@ -368,6 +631,7 @@ export async function getHealthSnapshot(request?: HealthSnapshotRequest): Promis
       usedBytes,
       usedPercent: totalBytes > 0 ? clampPercent((usedBytes / totalBytes) * 100) : 0
     },
+    localServices,
     processes
   }
 
@@ -386,4 +650,50 @@ export async function runDockerAction({
 
   const result = await runCommand('docker', [action, containerId])
   return result.ok ? { ok: true } : { ok: false, reason: 'action_failed' }
+}
+
+function isValidPid(pid: number): boolean {
+  return Number.isInteger(pid) && pid > 0
+}
+
+async function killProcessByPid(pid: number): Promise<boolean> {
+  if (!isValidPid(pid)) return false
+
+  if (process.platform === 'win32') {
+    const result = await runCommand('taskkill.exe', ['/PID', String(pid), '/T', '/F'])
+    return result.ok
+  }
+
+  try {
+    process.kill(pid, 'SIGTERM')
+  } catch {
+    return false
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 500))
+
+  try {
+    process.kill(pid, 0)
+  } catch {
+    return true
+  }
+
+  try {
+    process.kill(pid, 'SIGKILL')
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function stopLocalService({
+  pid,
+  port
+}: StopLocalServiceRequest): Promise<StopLocalServiceResult> {
+  if (!isValidPid(pid) || !Number.isInteger(port) || port <= 0) {
+    return { ok: false, reason: 'invalid_target' }
+  }
+
+  const stopped = await killProcessByPid(pid)
+  return stopped ? { ok: true } : { ok: false, reason: 'action_failed' }
 }

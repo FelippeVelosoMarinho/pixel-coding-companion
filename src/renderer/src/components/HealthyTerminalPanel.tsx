@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   DockerActionRequest,
   HealthDockerContainer,
-  HealthSnapshot
+  HealthSnapshot,
+  StopLocalServiceRequest
 } from '../../../shared/system'
 import type { RunningSession } from '../../../shared/workspace'
 
@@ -56,6 +57,7 @@ export function HealthyTerminalPanel({
   const [error, setError] = useState<string | null>(null)
   const [sortKey, setSortKey] = useState<'cpu' | 'memory'>('cpu')
   const [pendingContainerId, setPendingContainerId] = useState<string | null>(null)
+  const [pendingLocalServiceKey, setPendingLocalServiceKey] = useState<string | null>(null)
 
   const pixelTerminals = useMemo(
     () =>
@@ -113,6 +115,38 @@ export function HealthyTerminalPanel({
         refresh()
       } finally {
         setPendingContainerId(null)
+      }
+    },
+    [refresh]
+  )
+
+  const stopLocalService = useCallback(
+    async (service: HealthSnapshot['localServices'][number]) => {
+      if (service.pid === undefined) return
+
+      const key = `${service.pid}:${service.port}`
+      const request: StopLocalServiceRequest = {
+        pid: service.pid,
+        port: service.port
+      }
+
+      if (
+        !window.confirm(
+          `Confirm stop ${service.name}? Pixel will try to terminate the process listening on port ${service.port}.`
+        )
+      ) {
+        return
+      }
+
+      setPendingLocalServiceKey(key)
+      try {
+        const result = await window.api.system.stopLocalService(request)
+        if (!result.ok) {
+          window.alert(`Stop failed: ${result.reason}`)
+        }
+        refresh()
+      } finally {
+        setPendingLocalServiceKey((current) => (current === key ? null : current))
       }
     },
     [refresh]
@@ -257,6 +291,41 @@ export function HealthyTerminalPanel({
             </p>
           </div>
         </div>
+        {(snapshot?.localServices ?? []).length === 0 ? (
+          <div className="health-empty health-empty--docker">No local TCP services detected.</div>
+        ) : (
+          <div className="health-container-list health-container-list--local">
+            {snapshot?.localServices.map((service) => (
+              <article
+                key={`${service.pid ?? service.name}-${service.address}-${service.port}`}
+                className="health-container health-container--local"
+              >
+                <div>
+                  <strong>{service.name}</strong>
+                  <span>{service.command ?? 'Local process'}</span>
+                </div>
+                <div className="health-container-stats">
+                  <span>local</span>
+                  <span>{service.protocol.toUpperCase()}</span>
+                  <span>{service.address}</span>
+                  <span>:{service.port}</span>
+                  <span>{service.pid ? `PID ${service.pid}` : 'PID --'}</span>
+                </div>
+                <div className="health-container-actions">
+                  {service.pid ? (
+                    <button
+                      type="button"
+                      disabled={pendingLocalServiceKey === `${service.pid}:${service.port}`}
+                      onClick={() => void stopLocalService(service)}
+                    >
+                      Stop
+                    </button>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
         {snapshot?.docker.status === 'unavailable' ? (
           <div className="health-empty health-empty--docker">
             Docker is unavailable. Start Docker Desktop or the Docker daemon to see containers here.

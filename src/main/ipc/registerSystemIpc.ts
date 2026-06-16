@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import { checkCodeEditor } from '../codeEditors'
-import { getHealthSnapshot, runDockerAction } from '../health/healthService'
+import { getHealthSnapshot, runDockerAction, stopLocalService } from '../health/healthService'
 import { openTarget } from '../openTarget'
 import { listChangedFiles } from '../workspaceChanges'
 import {
@@ -13,6 +13,8 @@ import {
   type HealthSnapshotRequest,
   type OpenTargetRequest,
   type OpenTargetResult,
+  type StopLocalServiceRequest,
+  type StopLocalServiceResult,
   type WorkspaceChangesRequest,
   type WorkspaceChangesResult
 } from '../../shared/system'
@@ -26,6 +28,11 @@ export function registerSystemIpc(): void {
   ipcMain.handle(
     SYSTEM_CHANNELS.dockerAction,
     async (_, request: DockerActionRequest): Promise<DockerActionResult> => runDockerAction(request)
+  )
+  ipcMain.handle(
+    SYSTEM_CHANNELS.stopLocalService,
+    async (_, request: StopLocalServiceRequest): Promise<StopLocalServiceResult> =>
+      stopLocalService(request)
   )
   ipcMain.handle(
     SYSTEM_CHANNELS.getHealthSnapshot,

@@ -3,6 +3,7 @@ export const SYSTEM_CHANNELS = {
   dockerAction: 'system:docker-action',
   getHealthSnapshot: 'system:get-health-snapshot',
   listChangedFiles: 'system:list-changed-files',
+  stopLocalService: 'system:stop-local-service',
   openTarget: 'system:open-target'
 } as const
 
@@ -159,6 +160,17 @@ export type HealthDockerContainer = {
   status: string
 }
 
+export type HealthLocalService = {
+  address: string
+  command?: string
+  devService?: boolean
+  devServiceKind?: string
+  name: string
+  pid?: number
+  port: number
+  protocol: 'tcp'
+}
+
 export type HealthGuidance = {
   id: string
   message: string
@@ -193,6 +205,7 @@ export type HealthSnapshot = {
     usedBytes: number
     usedPercent: number
   }
+  localServices: HealthLocalService[]
   processes: HealthProcess[]
   signals: HealthSignal[]
 }
@@ -206,10 +219,20 @@ export type DockerActionResult =
   | { ok: true }
   | { ok: false; reason: 'docker_unavailable' | 'action_failed' | 'invalid_target' }
 
+export type StopLocalServiceRequest = {
+  pid: number
+  port: number
+}
+
+export type StopLocalServiceResult =
+  | { ok: true }
+  | { ok: false; reason: 'invalid_target' | 'not_found' | 'action_failed' }
+
 export type SystemApi = {
   checkCodeEditor: (request: CodeEditorCheckRequest) => Promise<CodeEditorCheckResult>
   dockerAction: (request: DockerActionRequest) => Promise<DockerActionResult>
   getHealthSnapshot: (request?: HealthSnapshotRequest) => Promise<HealthSnapshot>
   listChangedFiles: (request: WorkspaceChangesRequest) => Promise<WorkspaceChangesResult>
   openTarget: (request: OpenTargetRequest) => Promise<OpenTargetResult>
+  stopLocalService: (request: StopLocalServiceRequest) => Promise<StopLocalServiceResult>
 }

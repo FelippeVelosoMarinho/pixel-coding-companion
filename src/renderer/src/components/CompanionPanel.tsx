@@ -45,32 +45,28 @@ function getServiceInitial(value: string): string {
 function getVisibleServices(snapshot: HealthSnapshot | null): Array<{
   details: string
   id: string
-  kind: 'docker'
+  kind: 'local'
   label: string
   meta: string
 }> {
   if (!snapshot) return []
 
-  return snapshot.docker.containers
-    .filter((container) => container.state === 'running')
-    .slice(0, 8)
-    .map((container) => ({
+  return snapshot.localServices
+    .filter((service) => service.devService)
+    .map((service) => ({
       details: [
-        container.image,
-        container.status,
-        container.ports,
-        container.cpuPercent !== undefined ? `${container.cpuPercent.toFixed(1)}% CPU` : null,
-        container.memoryPercent !== undefined
-          ? `${container.memoryPercent.toFixed(1)}% memory`
-          : null
+        `${service.protocol.toUpperCase()} ${service.address}:${service.port}`,
+        service.pid ? `PID ${service.pid}` : null,
+        service.command
       ]
         .filter(Boolean)
         .join(' - '),
-      id: `docker-${container.id}`,
-      kind: 'docker' as const,
-      label: container.name,
-      meta: 'Docker'
+      id: `local-${service.pid ?? service.name}-${service.port}`,
+      kind: 'local' as const,
+      label: service.devServiceKind ?? service.name,
+      meta: `:${service.port}`
     }))
+    .slice(0, 8)
 }
 
 export function CompanionPanel({
